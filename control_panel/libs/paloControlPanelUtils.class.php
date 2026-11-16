@@ -29,7 +29,7 @@ require_once 'AGI_AsteriskManager2.class.php';
 class paloControlPanelUtils
 {
     private $_db;
-    var $errMsg;
+    var $errMsg = '';
 
     function __construct()
     {
@@ -153,124 +153,269 @@ class paloControlPanelUtils
     }
     
     /**
+     * AMI connection used by the call actions. Tests may inject an already
+     * connected AGI_AsteriskManager2 through setAMI().
+     */
+    private $_ami = NULL;
+
+    function setAMI($ami)
+    {
+        $this->_ami = $ami;
+    }
+
+    // Open (or reuse the injected) AMI connection; NULL and errMsg on failure
+    private function _openAMI()
+    {
+        if (!is_null($this->_ami)) return $this->_ami;
+        $ami = new AGI_AsteriskManager2();
+        if (!$ami->connect('localhost', 'admin', obtenerClaveAMIAdmin(), 'off')) {
+            $this->errMsg = _tr("Error when connecting to Asterisk Manager");
+            return NULL;
+        }
+        return $ami;
+    }
+
+    private function _closeAMI($ami)
+    {
+        // Una conexión inyectada pertenece a quien la inyectó
+        if ($ami !== $this->_ami) $ami->disconnect();
+    }
+
+    // Dial extensions, feature codes: digits, # and * only
+    private static function _validDialable($s)
+    {
+        return is_string($s) && preg_match('/^[0-9#*]+$/D', $s) === 1;
+    }
+
+    /**
      * Procedimiento que inicia una llamada desde la cuenta que corresponde a
      * $source, a la extensión indicada por $target.
-     * 
+     *
      * @param   string  $source Extensión de la cuenta fuente de la llamada
      * @param   string  $target Extensión a la cual se va a marcar
-     * 
+     *
      * @return  bool    VERDADERO en éxito, FALSO en error
      */
     function callExtension($source, $target)
     {
         // Verificar fuente y destino para que sean números o #*
-        if (!preg_match('/^[[:digit:]#*]+$/', $source)) {
+        if (!self::_validDialable($source)) {
             $this->errMsg = _tr('Invalid source for call');
-        	return FALSE;
+            return FALSE;
         }
-        if (!preg_match('/^[[:digit:]#*]+$/', $target)) {
+        if (!self::_validDialable($target)) {
             $this->errMsg = _tr('Invalid target for call');
             return FALSE;
         }
-    	
-        $ami = new AGI_AsteriskManager2();
-        if (!$ami->connect('localhost', 'admin', obtenerClaveAMIAdmin())) {
-            $this->_errMsg = _tr("Error when connecting to Asterisk Manager");
-            return FALSE;
-        }
-        
-        // Leer la cadena de dial para la fuente.
-        list($dialchan, $cidname) = $this->_getDialString($ami, $source);
-        if ($dialchan === FALSE) {
-            $ami->disconnect();
-            return FALSE;
-        }
-        
-        // Originar la llamada ahora
-        $r = $ami->Originate($dialchan,
-            $target, 'from-internal', 1,
-            NULL, NULL, NULL, "$cidname <$source>", NULL, NULL);
 
-        $ami->disconnect();
-        if ($r['Response'] != 'Success') {
-            $this->errMsg = '(internal) failed to Originate call';
+        $ami = $this->_openAMI();
+        if (is_null($ami)) return FALSE;
+
+        // Leer la cadena de dial para la fuente.
+        $dialinfo = $this->_getDialString($ami, $source);
+        if ($dialinfo === FALSE) {
+            $this->_closeAMI($ami);
+            return FALSE;
+        }
+        list($dialchan, $cidname) = $dialinfo;
+
+        // Originar la llamada ahora: llama a la fuente y al contestar marca el destino
+        $cidname = str_replace(array('"', '<', '>'), '', $cidname);
+        $r = $ami->send_request('Originate', array(
+            'Channel'   =>  $dialchan,
+            'Exten'     =>  $target,
+            'Context'   =>  'from-internal',
+            'Priority'  =>  1,
+            'Timeout'   =>  30000,
+            'CallerID'  =>  "\"$cidname\" <$source>",
+            'Async'     =>  'true',
+        ));
+
+        $this->_closeAMI($ami);
+        if (!is_array($r) || $r['Response'] != 'Success') {
+            $this->errMsg = _tr('(internal) failed to Originate call');
             return FALSE;
         }
         return TRUE;
     }
-    
+
     /**
      * Procedimiento que cuelga el primer canal activo asociado con la cuenta
-     * que posee la extensión indicada.
-     * 
+     * que posee la extensión indicada. Sólo se consideran canales cuyo nombre
+     * es exactamente la cadena de dial de la cuenta seguida del sufijo único
+     * de Asterisk (PJSIP/100-0000002a), nunca otra cuenta con el mismo prefijo.
+     *
      * @param   string  $target Extensión con un canal activo a colgar
-     * 
+     *
      * @return  bool    VERDADERO en éxito, FALSO en error
      */
     function hangupExtension($target)
     {
-        if (!preg_match('/^[[:digit:]#*]+$/', $target)) {
+        if (!self::_validDialable($target)) {
             $this->errMsg = _tr('Invalid target for call');
             return FALSE;
         }
-        
-        $ami = new AGI_AsteriskManager2();
-        if (!$ami->connect('localhost', 'admin', obtenerClaveAMIAdmin())) {
-            $this->_errMsg = _tr("Error when connecting to Asterisk Manager");
+
+        $ami = $this->_openAMI();
+        if (is_null($ami)) return FALSE;
+
+        $dialinfo = $this->_getDialString($ami, $target);
+        if ($dialinfo === FALSE) {
+            $this->_closeAMI($ami);
             return FALSE;
         }
-        
-        // Leer la cadena de dial para la fuente.
-        list($dialchan, $cidname) = $this->_getDialString($ami, $target);
-        if ($dialchan === FALSE) {
-            $ami->disconnect();
-            return FALSE;
-        }
-        
-        // Listar los canales activos y buscar el que tiene como prefijo el $dialchan
-        $r = $ami->Command('core show channels concise');        
-        if ($r['Response'] != 'Follows') {
+        list($dialchan, $cidname) = $dialinfo;
+
+        // Listar los canales activos y buscar el que pertenece exactamente a $dialchan
+        $r = $ami->Command('core show channels concise');
+        if (!is_array($r) || !isset($r['data'])) {
             $this->errMsg = _tr('(internal) Failed to list channels');
-        	return FALSE;
+            $this->_closeAMI($ami);
+            return FALSE;
         }
         $channel = NULL;
+        $regexp = '/^'.preg_quote($dialchan, '/').'-[[:xdigit:]]+$/D';
         foreach (explode("\n", $r['data']) as $s) {
-        	$tupla = explode('!', $s);
-            if (count($tupla) >= 11 && strpos($tupla[0], $dialchan) === 0) {
+            $tupla = explode('!', trim($s));
+            if (count($tupla) >= 11 && preg_match($regexp, $tupla[0])) {
                 $channel = $tupla[0];
-            	break;
+                break;
             }
-        }        
+        }
         if (is_null($channel)) {
             $this->errMsg = _tr('No active channels for target');
-        	$ami->disconnect();
+            $this->_closeAMI($ami);
             return FALSE;
         }
-        
+
         // Colgar el canal que ha sido encontrado
         $r = $ami->Hangup($channel);
-        $ami->disconnect();
-        if ($r['Response'] != 'Success') {
+        $this->_closeAMI($ami);
+        if (!is_array($r) || $r['Response'] != 'Success') {
             $this->errMsg = _tr('(internal) Failed to hangup active channel for target');
             return FALSE;
         }
         return TRUE;
     }
-    
-    // Leer la cadena de dial para la fuente. Este método depende de FreePBX
+
+    /**
+     * Reset the statistics (calls answered/abandoned, hold time) of a queue
+     * through the AMI QueueReset action.
+     *
+     * @param   string  $queue  Queue name (issabelPBX queue extension)
+     *
+     * @return  bool    TRUE on success, FALSE on error (see errMsg)
+     */
+    function resetQueueStats($queue)
+    {
+        if (!is_string($queue) || !preg_match('/^[A-Za-z0-9_-]{1,64}$/D', $queue)) {
+            $this->errMsg = _tr('Invalid queue');
+            return FALSE;
+        }
+
+        $ami = $this->_openAMI();
+        if (is_null($ami)) return FALSE;
+
+        $r = $ami->QueueReset($queue);
+        $this->_closeAMI($ami);
+        if (!is_array($r) || $r['Response'] != 'Success') {
+            $this->errMsg = _tr('(internal) Failed to reset queue statistics').
+                ((is_array($r) && isset($r['Message'])) ? ': '.$r['Message'] : '');
+            return FALSE;
+        }
+        return TRUE;
+    }
+
+    /**
+     * Queue statistics and members from the AMI QueueStatus action
+     * (QueueParams + QueueMember events), in the shape the operator panel
+     * shows: list of array('Queue', 'Completed', 'Abandoned', 'Members' =>
+     * list of array('Name', 'Location', 'Status', 'Paused')), members sorted
+     * by numeric Location. Location is the extension part of the member
+     * interface (PJSIP/101 -> 101, Local/101@from-queue/n -> 101).
+     *
+     * @return  mixed   list of queues, or NULL on error (see errMsg)
+     */
+    function getQueueStats()
+    {
+        $ami = $this->_openAMI();
+        if (is_null($ami)) return NULL;
+
+        $events = $ami->list_request('QueueStatus', array(), 'QueueStatusComplete');
+        $this->_closeAMI($ami);
+        if (!is_array($events)) {
+            $this->errMsg = _tr('(internal) Failed to read queue status');
+            return NULL;
+        }
+
+        $queues = array();
+        $members = array();
+        foreach ($events as $ev) {
+            if (!isset($ev['Event']) || !isset($ev['Queue'])) continue;
+            if ($ev['Event'] == 'QueueParams') {
+                if ($ev['Queue'] == 'default') continue;
+                $queues[$ev['Queue']] = array(
+                    'Queue'     =>  $ev['Queue'],
+                    'Completed' =>  isset($ev['Completed']) ? (int)$ev['Completed'] : 0,
+                    'Abandoned' =>  isset($ev['Abandoned']) ? (int)$ev['Abandoned'] : 0,
+                    'Members'   =>  array(),
+                );
+            } elseif ($ev['Event'] == 'QueueMember') {
+                $interface = isset($ev['Interface']) ? $ev['Interface']
+                    : (isset($ev['Location']) ? $ev['Location'] : '');
+                if ($interface === '' || strpos($interface, 'Agent/') === 0) continue;
+                $members[] = array($ev['Queue'], array(
+                    'Name'      =>  isset($ev['MemberName']) ? $ev['MemberName']
+                                    : (isset($ev['Name']) ? $ev['Name'] : $interface),
+                    'Location'  =>  self::_memberLocation($interface),
+                    'Status'    =>  isset($ev['Status']) ? $ev['Status'] : NULL,
+                    'Paused'    =>  isset($ev['Paused']) ? $ev['Paused'] : NULL,
+                ));
+            }
+        }
+        foreach ($members as $m) {
+            if (isset($queues[$m[0]])) $queues[$m[0]]['Members'][] = $m[1];
+        }
+        foreach (array_keys($queues) as $q) {
+            usort($queues[$q]['Members'], function ($a, $b) {
+                return intval($a['Location']) <=> intval($b['Location']);
+            });
+        }
+        return array_values($queues);
+    }
+
+    // Extension part of a queue member interface
+    private static function _memberLocation($interface)
+    {
+        $regs = NULL;
+        if (preg_match('|^Local/([^@/]+)@|', $interface, $regs)) return $regs[1];
+        if (preg_match('|^[A-Za-z0-9]+/([^/@-]+)|', $interface, $regs)) return $regs[1];
+        return '';
+    }
+
+    /**
+     * Leer la cadena de dial para la fuente desde AstDB (DEVICE/<ext>/dial,
+     * escrito por issabelPBX, p. ej. PJSIP/100). Devuelve array(dial, cidname)
+     * o FALSE con errMsg en caso de error.
+     */
     private function _getDialString($ami, $source)
     {
         $dialchan = $ami->database_get('DEVICE', "$source/dial");
-        if ($dialchan === FALSE) {
-            $this->_errMsg = _tr("Failed to query dialchannel for source extension");
-            return array(NULL, NULL);
+        if ($dialchan === FALSE || $dialchan === '') {
+            $this->errMsg = _tr("Failed to query dialchannel for source extension");
+            return FALSE;
+        }
+        // Una sola cadena tecnología/recurso, sin opciones ni varios destinos
+        if (!preg_match('|^[A-Za-z0-9]+/[A-Za-z0-9_.@+#*-]+$|D', $dialchan)) {
+            $this->errMsg = _tr("Failed to query dialchannel for source extension");
+            return FALSE;
         }
         $cidname = $ami->database_get('AMPUSER', "$source/cidname");
-        if ($cidname === FALSE) $cidname = '(unknown)';
+        if ($cidname === FALSE || $cidname === '') $cidname = '(unknown)';
 
         return array($dialchan, $cidname);
     }
-    
+
     /**
      * Procedimiento que inicia una llamada desde la cuenta que corresponde a
      * $source, a la extensión de voicemail. La extensión a marcar para el 
@@ -288,9 +433,7 @@ class paloControlPanelUtils
         $db = new paloDB($dsn);
         if ($db->errMsg != '') {
             $this->errMsg = $db->errMsg;
-            $db->disconnect();
-            $db = NULL;
-            return FALSE;            
+            return FALSE;
         }
         
         // Consulta del código correspondiente al voicemail
@@ -299,10 +442,9 @@ class paloControlPanelUtils
             'SELECT defaultcode, customcode FROM featurecodes '.
             'WHERE modulename = "voicemail" AND featurename = "myvoicemail"';
         $tupla = $db->getFirstRowQuery($sql, TRUE);
+        $db->disconnect();
         if (!is_array($tupla)) {
             $this->errMsg = $db->errMsg;
-            $db->disconnect();
-            $db = NULL;
             return FALSE;
         }
         if (isset($tupla['customcode']) && !is_null($tupla['customcode']))

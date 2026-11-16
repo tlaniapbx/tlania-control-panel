@@ -1,0 +1,29 @@
+# 100 loses its only contact, 102 registers over IPv4 and gets qualified
+Event: ContactStatus
+Privilege: system,all
+URI: sip:100@192.168.1.50:5062;ob
+ContactStatus: Removed
+AOR: 100
+EndpointName: 100
+RoundtripUsec: 0
+
+Event: ContactStatus
+Privilege: system,all
+URI: sip:102@192.168.1.77:5060
+ContactStatus: Created
+AOR: 102
+EndpointName: 102
+RoundtripUsec: 0
+UserAgent: Grandstream GXP2170
+RegExpire: 1795003600
+ViaAddress: 192.168.1.77:5060
+CallID: cc03@192.168.1.77
+
+Event: ContactStatus
+Privilege: system,all
+URI: sip:102@192.168.1.77:5060
+ContactStatus: Reachable
+AOR: 102
+EndpointName: 102
+RoundtripUsec: 1874
+

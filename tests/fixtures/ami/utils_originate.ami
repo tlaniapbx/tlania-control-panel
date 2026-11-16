@@ -1,0 +1,15 @@
+# callExtension('100', '200'): AstDB lookups through Command, then Originate
+#> Command
+Response: Success
+Message: Command output follows
+Output: Value: PJSIP/100
+
+#> Command
+Response: Success
+Message: Command output follows
+Output: Value: Alice
+
+#> Originate
+Response: Success
+Message: Originate successfully queued
+

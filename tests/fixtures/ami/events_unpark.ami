@@ -1,0 +1,37 @@
+# The parked call is retrieved from space 71
+Event: UnParkedCall
+Privilege: call,all
+ParkeeChannel: PJSIP/trunk1-00000002
+ParkeeChannelState: 6
+ParkeeChannelStateDesc: Up
+ParkeeCallerIDNum: 5551234
+ParkeeCallerIDName: <unknown>
+ParkeeConnectedLineNum: <unknown>
+ParkeeConnectedLineName: <unknown>
+ParkeeLanguage: en
+ParkeeAccountCode: 
+ParkeeContext: from-trunk
+ParkeeExten: 5551234
+ParkeePriority: 1
+ParkeeUniqueid: 1795000100.2
+ParkeeLinkedid: 1795000100.2
+RetrieverChannel: PJSIP/101-00000008
+RetrieverChannelState: 6
+RetrieverChannelStateDesc: Up
+RetrieverCallerIDNum: 101
+RetrieverCallerIDName: Bob
+RetrieverConnectedLineNum: <unknown>
+RetrieverConnectedLineName: <unknown>
+RetrieverLanguage: en
+RetrieverAccountCode: 
+RetrieverContext: from-internal
+RetrieverExten: 71
+RetrieverPriority: 1
+RetrieverUniqueid: 1795000300.8
+RetrieverLinkedid: 1795000300.8
+ParkerDialString: PJSIP/100
+Parkinglot: default
+ParkingSpace: 71
+ParkingTimeout: 30
+ParkingDuration: 15
+

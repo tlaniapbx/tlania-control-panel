@@ -1,0 +1,25 @@
+# 102 hangs up: it leaves the bridge first
+Event: BridgeLeave
+Privilege: call,all
+BridgeUniqueid: 5e6f7a8b-1c2d-4e3f-9a0b-c1d2e3f4a5b6
+BridgeType: basic
+BridgeTechnology: simple_bridge
+BridgeCreator: <unknown>
+BridgeName: <unknown>
+BridgeNumChannels: 1
+BridgeVideoSourceMode: none
+Channel: PJSIP/102-00000006
+ChannelState: 6
+ChannelStateDesc: Up
+CallerIDNum: 102
+CallerIDName: Carol
+ConnectedLineNum: <unknown>
+ConnectedLineName: <unknown>
+Language: en
+AccountCode: 
+Context: from-internal
+Exten: 102
+Priority: 1
+Uniqueid: 1795000200.6
+Linkedid: 1795000200.6
+

@@ -1,0 +1,22 @@
+# hangupExtension('10'): channels of 100 and 10 are up; only PJSIP/10-* matches
+#> Command
+Response: Success
+Message: Command output follows
+Output: Value: PJSIP/10
+
+#> Command
+Response: Success
+Message: Command output follows
+Output: Value: Ten
+
+#> Command
+Response: Success
+Message: Command output follows
+Output: PJSIP/100-0000000b!from-internal!200!1!Up!Dial!PJSIP/200,,!100!!!3!35!9a4b2c1d-0e3f-4a5b-8c7d-6e5f4a3b2c1d!1795000600.11
+Output: PJSIP/200-0000000d!from-internal!!1!Up!AppDial!(Outgoing Line)!200!!!3!34!9a4b2c1d-0e3f-4a5b-8c7d-6e5f4a3b2c1d!1795000600.13
+Output: PJSIP/10-0000000c!from-internal!300!1!Ringing!Dial!PJSIP/300,,!10!!!3!5!!1795000610.12
+
+#> Hangup
+Response: Success
+Message: Channel Hungup
+

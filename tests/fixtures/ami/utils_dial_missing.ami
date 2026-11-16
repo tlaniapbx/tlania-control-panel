@@ -1,0 +1,6 @@
+# callExtension('555', '200') for an extension without DEVICE/555/dial
+#> Command
+Response: Success
+Message: Command output follows
+Output: Database entry not found.
+

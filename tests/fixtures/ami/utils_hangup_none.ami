@@ -1,0 +1,16 @@
+# hangupExtension('10') while only 100 (same prefix) has a channel
+#> Command
+Response: Success
+Message: Command output follows
+Output: Value: PJSIP/10
+
+#> Command
+Response: Success
+Message: Command output follows
+Output: Value: Ten
+
+#> Command
+Response: Success
+Message: Command output follows
+Output: PJSIP/100-0000000b!from-internal!200!1!Up!Dial!PJSIP/200,,!100!!!3!35!9a4b2c1d-0e3f-4a5b-8c7d-6e5f4a3b2c1d!1795000600.11
+

@@ -1,0 +1,21 @@
+# The caller leaves queue 8000 (answered or abandoned)
+Event: QueueCallerLeave
+Privilege: agent,all
+Channel: PJSIP/trunk1-0000000a
+ChannelState: 6
+ChannelStateDesc: Up
+CallerIDNum: 5559876
+CallerIDName: ACME Corp
+ConnectedLineNum: <unknown>
+ConnectedLineName: <unknown>
+Language: en
+AccountCode: 
+Context: ext-queues
+Exten: 8000
+Priority: 1
+Uniqueid: 1795000500.10
+Linkedid: 1795000500.10
+Queue: 8000
+Count: 0
+Position: 1
+

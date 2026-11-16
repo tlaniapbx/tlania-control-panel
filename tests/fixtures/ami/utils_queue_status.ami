@@ -1,0 +1,100 @@
+# getQueueStats(): QueueStatus list with the default queue, a Local/ member,
+# a PJSIP member and an Agent/ member (dropped)
+#> QueueStatus
+Response: Success
+ActionID: {ACTIONID}
+EventList: start
+Message: Queue status will follow
+
+Event: QueueParams
+ActionID: {ACTIONID}
+Queue: default
+Max: 0
+Strategy: ringall
+Calls: 0
+Holdtime: 0
+TalkTime: 0
+Completed: 0
+Abandoned: 0
+ServiceLevel: 0
+ServicelevelPerf: 0.0
+ServicelevelPerf2: 0.0
+Weight: 0
+
+Event: QueueParams
+ActionID: {ACTIONID}
+Queue: 8000
+Max: 0
+Strategy: ringall
+Calls: 1
+Holdtime: 12
+TalkTime: 95
+Completed: 14
+Abandoned: 3
+ServiceLevel: 60
+ServicelevelPerf: 85.7
+ServicelevelPerf2: 70.0
+Weight: 0
+
+Event: QueueMember
+ActionID: {ACTIONID}
+Queue: 8000
+Name: Bob
+StateInterface: PJSIP/101
+Membership: static
+Penalty: 0
+CallsTaken: 9
+LastCall: 1795000000
+LastPause: 0
+LoginTime: 1794990000
+InCall: 0
+Status: 1
+Paused: 0
+PausedReason: 
+Wrapuptime: 0
+MemberName: Bob
+Interface: PJSIP/101
+
+Event: QueueMember
+ActionID: {ACTIONID}
+Queue: 8000
+Name: Alice
+StateInterface: PJSIP/100
+Membership: dynamic
+Penalty: 0
+CallsTaken: 5
+LastCall: 1795000100
+LastPause: 1795000050
+LoginTime: 1794990000
+InCall: 1
+Status: 2
+Paused: 1
+PausedReason: lunch
+Wrapuptime: 0
+MemberName: Alice
+Interface: Local/100@from-queue/n
+
+Event: QueueMember
+ActionID: {ACTIONID}
+Queue: 8000
+Name: Agent/9000
+StateInterface: Agent/9000
+Membership: static
+Penalty: 0
+CallsTaken: 0
+LastCall: 0
+LastPause: 0
+LoginTime: 0
+InCall: 0
+Status: 5
+Paused: 0
+PausedReason: 
+Wrapuptime: 0
+MemberName: Agent/9000
+Interface: Agent/9000
+
+Event: QueueStatusComplete
+ActionID: {ACTIONID}
+EventList: Complete
+ListItems: 5
+

@@ -28,54 +28,89 @@ require_once 'AGI_AsteriskManager2.class.php';
 require_once 'paloInterfaceSSE.class.php';
 require_once 'libs/paloSantoTrunk.class.php';
 
+/*
+ * Panel state built from the issabelPBX database and kept up to date from
+ * Asterisk 22/24 AMI events:
+ *  - startup: PJSIPShowContacts, IAXpeerlist, CoreShowChannels, QueueStatus,
+ *    ConfbridgeListRooms + ConfbridgeList, ParkedCalls, DAHDIShowChannels
+ *    (only when chan_dahdi is loaded).
+ *  - runtime: ContactStatus, Newchannel/Newstate/Newexten/NewCallerid/
+ *    NewConnectedLine/Hangup, BridgeEnter/BridgeLeave/BridgeDestroy,
+ *    QueueCallerJoin/QueueCallerLeave/QueueMember*, ConfbridgeJoin/
+ *    ConfbridgeLeave/ConfbridgeEnd, ParkedCall/UnParkedCall/ParkedCallTimeOut/
+ *    ParkedCallGiveUp/ParkedCallSwap, MessageWaiting, PeerStatus (IAX2),
+ *    DAHDIChannel/Alarm/AlarmClear.
+ */
 class paloControlPanelStatus extends paloInterfaceSSE
 {
     private $_db = NULL;
     private $_dbConfig = NULL;
     private $_ami = NULL;
     private $_actionid = NULL;
-    
+
     private $_internalState;
     private $_bModified = FALSE;
     private $_enumsInProgress = 0;
     private $_debug = FALSE;
+    private $_dahdiLoaded = FALSE;
+
+    // Two-party bridges: BridgeUniqueid => array(channel => TRUE)
     private $_bridges = array();
 
-    // Constructor - abrir conexión a base de datos y a AMI    
-	function __construct()
+    // PJSIP contacts: endpoint => array(uri => status)
+    private $_pjsipContacts = array();
+
+    // Conference rooms with parties found by ConfbridgeListRooms
+    private $_confRoomsToList = array();
+
+    // Maximum seconds to wait for a startup enumeration to complete
+    public $enumTimeout = 15;
+
+    /**
+     * Open the database and AMI connections. The optional arguments exist
+     * for tests: an already connected AGI_AsteriskManager2 and paloDB-like
+     * objects for the issabelPBX and panel databases.
+     */
+    function __construct($ami = NULL, $db = NULL, $dbConfig = NULL)
     {
         global $arrConf;
-        $this->_actionid = get_class($this).'-'.posix_getpid();
-        
+        $this->_actionid = get_class($this).'-'.getmypid();
+
         foreach (array('phones', 'dahdi', 'iptrunks', 'conferences', 'parkinglots', 'queues') as $k)
             $this->_internalState[$k] = array();
         $this->_internalState['dahdi'] = array(
             'chan2span' =>  array(),    // Dado un channel, obtener el span que lo contiene
             'spans'     =>  array(),    // Información por span y luego por channel
         );
-        
-        $dsn = generarDSNSistema('asteriskuser', 'asterisk');
-        $this->_db = new paloDB($dsn);
+
+        if (is_null($db)) {
+            $dsn = generarDSNSistema('asteriskuser', 'asterisk');
+            $db = new paloDB($dsn);
+        }
+        $this->_db = $db;
         if ($this->_db->errMsg != '') {
             $this->_errMsg = $this->_db->errMsg;
             $this->_db = NULL;
-            return;            
+            return;
         }
-        
-        $this->_dbConfig = new paloDB($arrConf['dsn_conn_database']);
+
+        if (is_null($dbConfig)) $dbConfig = new paloDB($arrConf['dsn_conn_database']);
+        $this->_dbConfig = $dbConfig;
         if ($this->_dbConfig->errMsg != '') {
             $this->_errMsg = $this->_dbConfig->errMsg;
             $this->_dbConfig = NULL;
-            return;            
-        }
-        
-        $this->_ami = new AGI_AsteriskManager2();
-        if (!$this->_ami->connect('localhost', 'admin', obtenerClaveAMIAdmin())) {
-        	$this->_errMsg = _tr("Error when connecting to Asterisk Manager");
-            $this->_ami = NULL;
             return;
         }
-        
+
+        if (is_null($ami)) {
+            $ami = new AGI_AsteriskManager2();
+            if (!$ami->connect('localhost', 'admin', obtenerClaveAMIAdmin())) {
+                $this->_errMsg = _tr("Error when connecting to Asterisk Manager");
+                return;
+            }
+        }
+        $this->_ami = $ami;
+
         // Instalar todos los manejadores según el nombre del método
         foreach (get_class_methods(get_class($this)) as $sMetodo) {
             $regs = NULL;
@@ -88,49 +123,51 @@ class paloControlPanelStatus extends paloInterfaceSSE
         if ($this->_debug && method_exists($this, 'msg_Default'))
             $this->_ami->add_event_handler('*', array($this, 'msg_Default'));
     }
-    
+
     /**************************************************************************/
-    
+
     function createEmptyResponse()
     {
-    	return array('pbxchanges' => array());
+        return array('pbxchanges' => array());
     }
-    
+
     function isEmptyResponse($jsonResponse)
     {
         return (count($jsonResponse['pbxchanges']) == 0);
     }
-    
+
     function findInitialStateDifferences(&$initialClientState, &$jsonResponse)
     {
-    	foreach (array('phones', 'dahdi', 'iptrunks', 'conferences', 'parkinglots', 'queues') as $k)
+        if (is_null($this->_ami) || is_null($this->_db) || is_null($this->_dbConfig)) {
+            $jsonResponse['error'] = $this->_errMsg;
+            return FALSE;
+        }
+        foreach (array('phones', 'dahdi', 'iptrunks', 'conferences', 'parkinglots', 'queues') as $k)
             if (!isset($initialClientState[$k])) $initialClientState[$k] = array();
-        if (!isset($initialClientState['dahdi']))
-            $initialClientState['dahdi'] = array();
-    
+
         $this->_buildInternalState();
-        $r = $this->findEventStateDifferences($initialClientState, $jsonResponse);
-        return $r;    
+        return $this->findEventStateDifferences($initialClientState, $jsonResponse);
     }
-    
+
     function waitForEvents()
     {
+        if (is_null($this->_ami)) return FALSE;
         if ($this->_ami->procesarPaquetes())
             $this->_ami->procesarActividad(0);
         else $this->_ami->procesarActividad(1);
         return !is_null($this->_ami->socket);
     }
-    
+
     function findEventStateDifferences(&$currentClientState, &$jsonResponse)
     {
         if (!$this->_bModified) return TRUE;
-        
-        foreach (array('phones', 'iptrunks', 'conferences', 'parkinglots', 'queues'/*, 'dahdi'*/) as $objtype) {
-        	if (!isset($currentClientState[$objtype]))
+
+        foreach (array('phones', 'iptrunks', 'conferences', 'parkinglots', 'queues') as $objtype) {
+            if (!isset($currentClientState[$objtype]))
                 $currentClientState[$objtype] = array();
             foreach ($this->_internalState[$objtype] as $k => $v) {
                 if (!isset($currentClientState[$objtype][$k]) || $currentClientState[$objtype][$k] != $v) {
-                	$changetype = isset($currentClientState[$objtype][$k]) ? 'update' : 'create';
+                    $changetype = isset($currentClientState[$objtype][$k]) ? 'update' : 'create';
                     $currentClientState[$objtype][$k] = $v;
                     $v['objtype'] = $objtype;
                     $v['changetype'] = $changetype;
@@ -138,17 +175,17 @@ class paloControlPanelStatus extends paloInterfaceSSE
                     if (isset($v['callers'])) $v['callers'] = array_values($v['callers']);
                     $jsonResponse['pbxchanges'][] = $v;
                 }
-        	}
+            }
             foreach (array_keys($currentClientState[$objtype]) as $k) {
-            	if (!isset($this->_internalState[$objtype][$k])) {
-            		// Objeto ha desaparecido
+                if (!isset($this->_internalState[$objtype][$k])) {
+                    // Objeto ha desaparecido
                     unset($currentClientState[$objtype][$k]);
                     $jsonResponse['pbxchanges'][] = array(
                         'objtype'       =>  $objtype,
                         'changetype'    =>  'delete',
                         'key'           =>  $k,
                     );
-            	}
+                }
             }
         }
 
@@ -156,7 +193,6 @@ class paloControlPanelStatus extends paloInterfaceSSE
         if (!isset($currentClientState['dahdi']))
             $currentClientState['dahdi'] = array();
         foreach ($this->_internalState['dahdi']['spans'] as $k => $v) {
-            
             if (!isset($currentClientState['dahdi'][$k]) || $currentClientState['dahdi'][$k] != $v) {
                 $changetype = isset($currentClientState['dahdi'][$k]) ? 'update' : 'create';
                 $currentClientState['dahdi'][$k] = $v;
@@ -166,7 +202,7 @@ class paloControlPanelStatus extends paloInterfaceSSE
                 if (isset($v['active'])) $v['active'] = array_values($v['active']);
                 $chanlist = array();
                 foreach (array_keys($v['chan']) as $ch) {
-                	$chanlist[] = array(
+                    $chanlist[] = array(
                         'chan'      =>  $ch,
                         'Alarm'     =>  $v['chan'][$ch]['Alarm'],
                         'active'    =>  array_values($v['chan'][$ch]['active'])
@@ -178,9 +214,7 @@ class paloControlPanelStatus extends paloInterfaceSSE
         }
         foreach (array_keys($currentClientState['dahdi']) as $k) {
             if (!isset($this->_internalState['dahdi']['spans'][$k])) {
-                // Objeto ha desaparecido
                 unset($currentClientState['dahdi'][$k]);
-                //$jsonResponse['delete']['dahdi'][] = $k;
                 $jsonResponse['pbxchanges'][] = array(
                     'objtype'       =>  'dahdi',
                     'changetype'    =>  'delete',
@@ -193,33 +227,37 @@ class paloControlPanelStatus extends paloInterfaceSSE
         return TRUE;
     }
 
+    /**
+     * Current internal panel state (phones, iptrunks, conferences,
+     * parkinglots, queues, dahdi). Read-only view used by tests and
+     * diagnostics.
+     */
+    function getInternalState()
+    {
+        return $this->_internalState;
+    }
+
     private function _buildInternalState()
     {
-    	$this->_loadStaticDataFromDatabase();
+        $this->_loadStaticDataFromDatabase();
         $this->_loadAreaAssignments();
         $this->_updateStatusFromAsterisk();
         $this->_bModified = TRUE;
     }
-    
-    /* Este procedimiento intenta cargar la información estática sobre los 
+
+    /* Este procedimiento intenta cargar la información estática sobre los
      * elementos monitoreados, como el hecho de que existen, desde la base de
      * datos. Sólo los elementos que consten en la estructura así formada serán
      * objeto de actualización a través de los eventos de AMI.
-     * 
-     * Esta implementación lee desde la base de datos de FreePBX */
+     *
+     * Esta implementación lee desde la base de datos de issabelPBX */
     private function _loadStaticDataFromDatabase()
     {
-
-    $pDB = new paloDB($arrConf['issabel_dsn']['acl']);
-    $pACL = new paloACL($pDB);
-    $user = $_SESSION['issabel_user'];
-
-
         $recordset = $this->_db->fetchTable(
             "SELECT dial AS channel, tech, id AS extension, description FROM devices ORDER BY CAST(extension AS SIGNED)",
             TRUE);
         if (is_array($recordset)) foreach ($recordset as $tupla) {
-        	$phonestate = array(
+            $phonestate = array(
                 'channel'           =>  $tupla['channel'],
                 'tech'              =>  $tupla['tech'],
                 'extension'         =>  $tupla['extension'],
@@ -233,33 +271,33 @@ class paloControlPanelStatus extends paloInterfaceSSE
 
                 'ip'                =>  NULL,
                 'registered'        =>  FALSE,
-                'active'           =>  array(),
+                'active'            =>  array(),
             );
-            
+
             // Leer estado actual del voicemail
             $r = $this->_ami->MailboxCount($phonestate['mailbox'], $this->_actionid);
-            if ($r['Response'] == 'Success') {
-            	foreach (array('UrgMessages', 'NewMessages', 'OldMessages') as $k)
+            if (is_array($r) && $r['Response'] == 'Success') {
+                foreach (array('UrgMessages', 'NewMessages', 'OldMessages') as $k)
                     if (isset($r[$k])) $phonestate[$k] = (int)$r[$k];
             }
             $this->_internalState['phones'][$tupla['channel']] = $phonestate;
         }
-        
-        // Leer y clasificar todas las colas conocidas
 
+        // Leer y clasificar todas las colas conocidas
         $recordset = $this->_db->fetchTable(
             "SELECT extension, descr AS description FROM queues_config ORDER BY extension",
             TRUE);
         if (is_array($recordset)) foreach ($recordset as $tupla) {
-        	$this->_internalState['queues'][$tupla['extension']] = array(
+            $this->_internalState['queues'][$tupla['extension']] = array(
                 'extension'     =>  $tupla['extension'],
                 'description'   =>  $tupla['description'],
                 'members'       =>  array(),
+                'memberRefresh' =>  array(),
                 'callers'       =>  array(),
             );
         }
-        
-        // Leer y clasificar todas las conferencias Meetme conocidas
+
+        // Conferencias conocidas (módulo conferences, ahora ConfBridge)
         $recordset = $this->_db->fetchTable(
             'SELECT exten AS extension, description FROM meetme ORDER BY exten',
             TRUE);
@@ -270,72 +308,63 @@ class paloControlPanelStatus extends paloInterfaceSSE
                 'callers'       =>  array(),
             );
         }
-        
+
         // Generar todas las extensiones disponibles para parqueo de llamadas
         $parkpos = NULL; $numslots = 0;
         $tupla = $this->_db->getFirstRowQuery('SHOW TABLES LIKE "parkplus"');
-        if (count($tupla)) {
-        	// FreePBX 2.11 o superior
+        if (is_array($tupla) && count($tupla)) {
             $tupla = $this->_db->getFirstRowQuery(
                 'SELECT parkpos, numslots FROM parkplus ORDER BY id LIMIT 0,1',
                 TRUE);
-            if (is_array($tupla)) {
-            	$parkpos = $tupla['parkpos'];
+            if (is_array($tupla) && isset($tupla['parkpos'])) {
+                $parkpos = (int)$tupla['parkpos'];
                 $numslots = (int)$tupla['numslots'];
-            }
-        } else {
-            // FreePBX 2.8
-            $recordset = $this->_db->fetchTable(
-                'SELECT keyword, data FROM parkinglot',
-                TRUE);
-            if (is_array($recordset)) foreach ($recordset as $tupla) {
-            	if ($tupla['keyword'] == 'parkext') $parkpos = $tupla['data'] + 1;
-                if ($tupla['keyword'] == 'numslots') $numslots = (int)$tupla['data'];
             }
         }
         if (!is_null($parkpos)) for ($i = 0; $i < $numslots; $i++) {
             $k = $parkpos + $i;
-        	$this->_internalState['parkinglots'][$k] = array(
+            $this->_internalState['parkinglots'][$k] = array(
                 'extension'     =>  $k,
                 'Channel'       =>  NULL,
                 'Since'         =>  NULL,
                 'Timeout'       =>  NULL,
             );
         }
-        
+
         // Leer y clasificar todas las troncales distintas de DAHDI
-        // FIXME: trunks.disabled está en 'off' para troncales desactivadas
         $trunks = getTrunks($this->_db);
         if (is_array($trunks)) foreach ($trunks as $t) {
-        	$trunk = $t[1];
-            
+            $trunk = $t[1];
+
             if (strpos($trunk, 'DAHDI/') !== 0) {
                 $regs = NULL;
                 $tech = '';
                 if (preg_match('|^(\w+)/|', $trunk, $regs))
                     $tech = $regs[1];
                 $this->_internalState['iptrunks'][$trunk] = array(
-                    'channel'           =>  $trunk,
-                    'tech'              =>  $tech,
+                    'channel'       =>  $trunk,
+                    'tech'          =>  $tech,
 
                     'ip'            =>  NULL,
                     'registered'    =>  FALSE,
-                    'active'       =>  array(),
+                    'active'        =>  array(),
                 );
             }
         }
-        
-        /* Mostrar todos los canales DAHDI disponibles. Para cada canal, se 
-         * clasificará dentro de su span correspondiente. */
+
+        /* Mostrar todos los canales DAHDI disponibles, sólo si chan_dahdi está
+         * cargado. Para cada canal, se clasificará dentro de su span. */
+        $this->_dahdiLoaded = $this->_ami->mod_loaded('chan_dahdi');
+        if (!$this->_dahdiLoaded) return;
         $r = $this->_ami->Command('dahdi show channels');
         if (isset($r['data'])) foreach (explode("\n", $r['data']) as $s) {
-        	$regs = NULL;
+            $regs = NULL;
             if (preg_match('/^\s*(\d+)/', $s, $regs)) {
-            	$chan = (int)$regs[1];
-                $r = $this->_ami->Command('dahdi show channel '.$chan);
-                if (isset($r['data'])) foreach (explode("\n", $r['data']) as $l) {
+                $chan = (int)$regs[1];
+                $rc = $this->_ami->Command('dahdi show channel '.$chan);
+                if (isset($rc['data'])) foreach (explode("\n", $rc['data']) as $l) {
                     if (preg_match('/^Span: (\d+)/', $l, $regs)) {
-                    	$span = (int)$regs[1];
+                        $span = (int)$regs[1];
                         $this->_internalState['dahdi']['chan2span'][$chan] = $span;
                         if (!isset($this->_internalState['dahdi']['spans'][$span])) {
                             $this->_internalState['dahdi']['spans'][$span] = array(
@@ -352,82 +381,106 @@ class paloControlPanelStatus extends paloInterfaceSSE
             }
         }
     }
-    
+
     private function _loadAreaAssignments()
     {
-    	/* Se carga el área a la cual va cada extensión. Debe notarse que debido
-         * a compatibilidad con la implementación anterior, la asociación es
-         * con la EXTENSIÓN de la cuenta, no con la cuenta misma. Esto debe de
-         * modificarse cuando se porte esto a Issabel 3. */
+        /* Se carga el área a la cual va cada extensión. La asociación es con
+         * la EXTENSIÓN de la cuenta, no con la cuenta misma. */
         $sqlAreaExt =
             'SELECT item_box.id_device, area.name FROM item_box, area '.
             'WHERE item_box.id_area = area.id';
         $recordset = $this->_dbConfig->fetchTable($sqlAreaExt, TRUE);
         $map = array();
         if (is_array($recordset)) foreach ($recordset as $tupla) {
-        	$map[$tupla['id_device']] = $tupla['name'];
+            $map[$tupla['id_device']] = $tupla['name'];
         }
-        
-        // Cambiar de área las extensiones según sea necesario
+
         foreach (array_keys($this->_internalState['phones']) as $k) {
-        	if (isset($this->_internalState['phones'][$k]['extension']) &&
+            if (isset($this->_internalState['phones'][$k]['extension']) &&
                 isset($map[$this->_internalState['phones'][$k]['extension']])) {
                 $this->_internalState['phones'][$k]['current_area'] =
                     $map[$this->_internalState['phones'][$k]['extension']];
             }
         }
-        
-        // TODO: cargar colores y dimensiones de las áreas
     }
-    
+
+    // Start one list action; counts it as pending if Asterisk accepted it
+    private function _startEnum($r)
+    {
+        if (is_array($r) && isset($r['Response']) && $r['Response'] == 'Success')
+            $this->_enumsInProgress++;
+    }
+
+    private function _waitEnums()
+    {
+        $fLimite = microtime(TRUE) + $this->enumTimeout;
+        while ($this->_enumsInProgress > 0 && microtime(TRUE) < $fLimite) {
+            if (!$this->waitForEvents()) break;
+        }
+        // Procesar eventos ya recibidos aunque la enumeración no haya terminado
+        while ($this->_ami->procesarPaquetes());
+        $this->_enumsInProgress = 0;
+    }
+
     private function _updateStatusFromAsterisk()
     {
         $this->_enumsInProgress = 0;
-        // Actualiza información de extensions y troncales SIP
-        $r = $this->_ami->SIPPeers($this->_actionid);
-        if ($r['Response'] == 'Success') $this->_enumsInProgress++;
-        
-        // Actualiza información de extensions y troncales PJSIP
-        $r = $this->_ami->PJSIPShowEndpoints($this->_actionid);
-        if ($r['Response'] == 'Success') $this->_enumsInProgress++;
+        $this->_confRoomsToList = array();
 
-        // Actualiza información de extensions y troncales IAX2
-        $r = $this->_ami->IAXpeerlist($this->_actionid);
-        if ($r['Response'] == 'Success') $this->_enumsInProgress++;
+        // Registro y dirección de extensiones y troncales PJSIP
+        $this->_startEnum($this->_ami->PJSIPShowContacts($this->_actionid));
 
-        // Obtener la información de todos los canales activos
-        $r = $this->_ami->Status(NULL, $this->_actionid);        
-        if ($r['Response'] == 'Success') $this->_enumsInProgress++;
+        // Extensiones y troncales IAX2
+        $this->_startEnum($this->_ami->IAXpeerlist($this->_actionid));
 
-        // Obtener la información de todas las colas activas
-        $r = $this->_ami->QueueStatus($this->_actionid);        
-        if ($r['Response'] == 'Success') $this->_enumsInProgress++;
+        // Todos los canales activos
+        $this->_startEnum($this->_ami->CoreShowChannels($this->_actionid));
 
-        // Obtener la información de todas las conferencias activas
-        $r = $this->_ami->MeetmeList(NULL, $this->_actionid);        
-        if ($r['Response'] == 'Success') $this->_enumsInProgress++;
- 
-        // Obtener la información de todas las llamadas parqueadas
-        $r = $this->_ami->ParkedCalls($this->_actionid);
-        if ($r['Response'] == 'Success') $this->_enumsInProgress++;
-                
-        // Obtener la información de todos los canales DAHDI
-        $r = $this->_ami->DAHDIShowChannels(NULL, $this->_actionid);        
-        if ($r['Response'] == 'Success') $this->_enumsInProgress++;
-        while ($this->_enumsInProgress > 0) $this->waitForEvents();
+        // Todas las colas
+        $this->_startEnum($this->_ami->QueueStatus($this->_actionid));
+
+        // Salas de conferencia activas (ConfBridge)
+        $this->_startEnum($this->_ami->ConfbridgeListRooms($this->_actionid));
+
+        // Llamadas parqueadas
+        $this->_startEnum($this->_ami->ParkedCalls($this->_actionid));
+
+        // Canales DAHDI
+        if ($this->_dahdiLoaded)
+            $this->_startEnum($this->_ami->DAHDIShowChannels(NULL, $this->_actionid));
+
+        $this->_waitEnums();
+
+        // Participantes de cada sala de conferencia activa
+        foreach ($this->_confRoomsToList as $room)
+            $this->_startEnum($this->_ami->ConfbridgeList($room, $this->_actionid));
+        $this->_waitEnums();
     }
-    
+
+    private function _isEnumEvent($params)
+    {
+        return ($this->_enumsInProgress > 0 &&
+            isset($params['ActionID']) && $params['ActionID'] == $this->_actionid);
+    }
+
+    private function _enumComplete($params)
+    {
+        if ($this->_enumsInProgress <= 0) return;
+        if (isset($params['ActionID']) && $params['ActionID'] != $this->_actionid) return;
+        $this->_enumsInProgress--;
+    }
+
     /**************************************************************************/
-    
+
     // Procedimiento que intenta extraer la troncal asociada al canal indicado
     private function _chan2trunk($ch)
     {
-    	$regs = NULL;
+        $regs = NULL;
         if (preg_match('|^((.+/.+?)(@\S+)?-[[:xdigit:]]+)(<ZOMBIE>)?(<MASQ>)?(;\d+)?$|', $ch, $regs))
             return $regs[2];
         else return $ch;
     }
-    
+
     // Procedimiento que intenta devolver un canal sin <ZOMBIE>
     private function _realchan($ch)
     {
@@ -436,176 +489,12 @@ class paloControlPanelStatus extends paloInterfaceSSE
             return $regs[1];
         else return $ch;
     }
-    
-    // Evento que contiene información sobre enumeración de PJSIP Endpoints
-    function msg_EndpointList($sEvent, $params, $sServer, $iPort) {
-        $this->_dumpevent($sEvent, $params);
-        if ($this->_enumsInProgress <= 0 || $params['ActionID'] != $this->_actionid) return;
-        /*
-            Event: EndpointList
-            ObjectType: endpoint
-            ObjectName: 212
-            Transport: transport-udp
-            Aor: 212
-            Auths: auth212
-            OutboundAuths:
-            Contacts: 212/sip:212@192.10.10.10:21749;ob,
-            DeviceState: Not in use
-            ActiveChannels:
-         */
-        $channel = 'PJSIP/'.$params['ObjectName'];
-        if (isset($this->_internalState['phones'][$channel])) {
-        	$objinfo =& $this->_internalState['phones'][$channel];
-            $objinfo['ip'] = NULL;
-            if ($params['DeviceState'] === 'Ringing' || $objinfo['registered'] = (strpos($params['DeviceState'], 'use') > 0)){
-                $objinfo['registered'] = true;
-            }
-            if ($objinfo['registered']) {
-                $partes = preg_split("/@/",$params['Contacts']);
-                $pertes = preg_split("/:/",$partes[1]);
-                $ip = $pertes[0];
-                $objinfo['ip'] = $ip;
-            }
 
-        } elseif (isset($this->_internalState['iptrunks'][$channel])) {
-            $objinfo =& $this->_internalState['iptrunks'][$channel];
-            $objinfo['ip'] = NULL;
-            $objinfo['registered'] = (strpos($params['DeviceState'], 'use') > 0);
-
-            if ($objinfo['registered']) {
-
-            $partes = preg_split("/:/",$params['Contacts']);
-                $ip = $partes[1];
-                $objinfo['ip'] = $ip;
-            
-            }
-        }
-    } 
-
-    // Evento que contiene información sobre enumeración de SIPPeers, IAXpeerlist
-    function msg_PeerEntry($sEvent, $params, $sServer, $iPort)
-    {
-        $this->_dumpevent($sEvent, $params);
-
-        if ($this->_enumsInProgress <= 0 || $params['ActionID'] != $this->_actionid) return;
-    	
-        if ($params['Channeltype'] == 'IAX') $params['Channeltype'] = 'IAX2';
-        $channel = $params['Channeltype'].'/'.$params['ObjectName'];
-        if (isset($this->_internalState['phones'][$channel])) {
-        	$objinfo =& $this->_internalState['phones'][$channel];
-            $objinfo['ip'] = NULL;
-            $objinfo['registered'] = (strpos($params['Status'], 'OK') === 0);
-            if ($objinfo['registered']) {
-            	$objinfo['ip'] = $params['IPaddress'];
-            }
-        } elseif (isset($this->_internalState['iptrunks'][$channel])) {
-            $objinfo =& $this->_internalState['iptrunks'][$channel];
-            $objinfo['ip'] = NULL;
-            $objinfo['registered'] = (strpos($params['Status'], 'OK') === 0);
-            if ($objinfo['registered']) {
-                $objinfo['ip'] = $params['IPaddress'];
-            }
-        }
-    }
-
-    // Evento que termina la enumeración de PJSIPShowEndpoints
-    function msg_EndpointListComplete($sEvent, $params, $sServer, $iPort)
-    {
-        $this->_dumpevent($sEvent, $params);
-
-    	if ($this->_enumsInProgress <= 0 || (isset($params['ActionID']) && $params['ActionID'] != $this->_actionid)) return;
-
-        $this->_enumsInProgress--;
-    }
-    
-    // Evento que termina la enumeración de SIPPeers, IAXpeerlist
-    function msg_PeerlistComplete($sEvent, $params, $sServer, $iPort)
-    {
-        $this->_dumpevent($sEvent, $params);
-
-    	if ($this->_enumsInProgress <= 0 || (isset($params['ActionID']) && $params['ActionID'] != $this->_actionid)) return;
-
-        $this->_enumsInProgress--;
-    }
-    
     private function _filterUnknown(&$params, $k)
     {
-    	return (isset($params[$k]) && trim($params[$k]) != '' && $params[$k] != '<unknown>')
-            ? $params[$k] 
+        return (isset($params[$k]) && trim($params[$k]) != '' && $params[$k] != '<unknown>')
+            ? $params[$k]
             : NULL;
-    }
-    
-    // Evento que contiene información sobre iteración de Status
-    function msg_Status($sEvent, $params, $sServer, $iPort)
-    {
-        $this->_dumpevent($sEvent, $params);
-
-        /*
-        Event: Status
-        Privilege: Call
-        Channel: SIP/SIPTVCABLE-0000a74f
-        CallerIDNum: 026025006
-        CallerIDName: 026025006
-        ConnectedLineNum: <unknown>
-        ConnectedLineName: <unknown>
-        Accountcode: 
-        ChannelState: 6
-        ChannelStateDesc: Up
-        Context: ext-queues
-        Extension: 2000
-        Priority: 9
-        Seconds: 72
-        Uniqueid: 1378332655.68099
-        ActionID: gato
-         */        
-        if ($this->_enumsInProgress <= 0 || $params['ActionID'] != $this->_actionid) return;
-
-        // Calcular momento de inicio de la interacción del canal
-        $params['Since'] = (isset($params['Seconds'])) ? time() - (int)$params['Seconds'] : NULL;
-        if (is_null($params['Since'])) {
-            // Lo siguiente toma ventaja de que el Uniqueid es realmente un timestamp
-            $a = explode('.', $params['Uniqueid']);
-            $params['Since'] = (int)$a[0];
-        }
-        
-        // El estado es de una extensión, de un canal DAHDI, o de un canal SIP 
-        $trunkinfo =& $this->_identifyTrunk($params['Channel']);
-        
-        if (!is_null($trunkinfo)) {
-        	$activeinfo = array(
-                'Channel'           =>  $params['Channel'],
-                'CallerIDNum'       =>  $this->_filterUnknown($params, 'CallerIDNum'),
-                'CallerIDName'      =>  $this->_filterUnknown($params, 'CallerIDName'),
-                'Since'             =>  $params['Since'],
-                'BridgedChannel'    =>  $this->_filterUnknown($params, 'BridgedChannel'),
-                'ConnectedLineNum'  =>  $this->_filterUnknown($params, 'ConnectedLineNum'),
-                'ConnectedLineName' =>  $this->_filterUnknown($params, 'ConnectedLineName'),
-                'ChannelStateDesc'  =>  $this->_filterUnknown($params, 'ChannelStateDesc'),
-                
-                'Context'           =>  $this->_filterUnknown($params, 'Context'),
-                'Extension'         =>  $this->_filterUnknown($params, 'Extension'),
-                'Priority'          =>  $this->_filterUnknown($params, 'Priority'),
-
-                // TODO: Por ahora no se llena esto aquí
-                'Application'       =>  NULL,
-                'AppData'           =>  NULL,
-            );
-            $trunkinfo['active'][$params['Channel']] = $activeinfo;
-        }
-        
-        // Se verifica si la extensión indicada es una cola
-        if (isset($params['Extension']) && isset($this->_internalState['queues'][$params['Extension']])) {
-        	$this->_internalState['queues'][$params['Extension']]['callers'][$params['Channel']] = array(
-                'Channel'       =>  $params['Channel'],
-                'CallerIDNum'       =>  $this->_filterUnknown($params, 'CallerIDNum'),
-                'CallerIDName'      =>  $this->_filterUnknown($params, 'CallerIDName'),
-                'Since'         =>  $params['Since'],
-                
-                // Esta información se completa en msg_QueueEntry
-                'Position'      =>  NULL,
-                'QueueSince'    =>  NULL,
-            );
-        }
     }
 
     private function & _identifyTrunk($channel)
@@ -621,16 +510,17 @@ class paloControlPanelStatus extends paloInterfaceSSE
             if ($regs[1] == 'i') {
                 // Canal DAHDI digital, por ahora sólo se puede identificar span
                 $span = (int)$regs[2];
-                if (isset($this->_internalState['dahdi']['spans'][$span]))
+                if (isset($this->_internalState['dahdi']['spans'][$span])) {
                     $trunkinfo =& $this->_internalState['dahdi']['spans'][$span];
-                
-                /* Si el canal ha sido previamente clasificado, se busca debajo 
-                 * de cada canal. */
-                foreach (array_keys($trunkinfo['chan']) as $chan) {
-                	if (isset($trunkinfo['chan'][$chan]['active'][$channel])) {
-                		$trunkinfo =& $trunkinfo['chan'][$chan];
-                        break;
-                	}
+
+                    /* Si el canal ha sido previamente clasificado, se busca debajo
+                     * de cada canal. */
+                    foreach (array_keys($trunkinfo['chan']) as $chan) {
+                        if (isset($trunkinfo['chan'][$chan]['active'][$channel])) {
+                            $trunkinfo =& $trunkinfo['chan'][$chan];
+                            break;
+                        }
+                    }
                 }
             } else {
                 // Canal DAHDI analógico
@@ -642,180 +532,754 @@ class paloControlPanelStatus extends paloInterfaceSSE
                 }
             }
         }
-        
+
         return $trunkinfo;
     }
 
-    // Evento que termina la enumeración de Status
-    function msg_StatusComplete($sEvent, $params, $sServer, $iPort)
+    // Referencia a la información del canal activo, o NULL si no se conoce
+    private function & _findActive($channel)
+    {
+        $null = NULL;
+        $trunkinfo =& $this->_identifyTrunk($channel);
+        if (is_null($trunkinfo)) return $null;
+        $realchan = $this->_realchan($channel);
+        if (isset($trunkinfo['active'][$channel])) return $trunkinfo['active'][$channel];
+        if (isset($trunkinfo['active'][$realchan])) return $trunkinfo['active'][$realchan];
+        return $null;
+    }
+
+    private function _channelSince($channel)
+    {
+        $chaninfo =& $this->_findActive($channel);
+        return is_null($chaninfo) ? NULL : $chaninfo['Since'];
+    }
+
+    // Seconds from a "HH:MM:SS" or plain seconds duration, or NULL
+    private function _parseDuration($s)
+    {
+        $regs = NULL;
+        if (!is_string($s)) return NULL;
+        $s = trim($s);
+        if (preg_match('/^(\d+):(\d{1,2}):(\d{1,2})$/D', $s, $regs))
+            return (int)$regs[1] * 3600 + (int)$regs[2] * 60 + (int)$regs[3];
+        if (ctype_digit($s)) return (int)$s;
+        return NULL;
+    }
+
+    /**************************** PJSIP / IAX2 ********************************/
+
+    // Host (IPv4, IPv6 without brackets, or name) of a SIP URI
+    private function _uriHost($uri)
+    {
+        $regs = NULL;
+        if (!is_string($uri)) return NULL;
+        if (!preg_match('/^<?sips?:(?:[^@;>]*@)?(\[[0-9A-Fa-f:.]+\]|[^:;>?\s\[\]]+)/', trim($uri), $regs))
+            return NULL;
+        return trim($regs[1], '[]');
+    }
+
+    // Recalcular registro e IP de un endpoint PJSIP a partir de sus contactos
+    private function _refreshPJSIPEndpoint($endpoint)
+    {
+        $channel = 'PJSIP/'.$endpoint;
+        if (isset($this->_internalState['phones'][$channel]))
+            $objinfo =& $this->_internalState['phones'][$channel];
+        elseif (isset($this->_internalState['iptrunks'][$channel]))
+            $objinfo =& $this->_internalState['iptrunks'][$channel];
+        else return;
+
+        $registered = FALSE;
+        $ip = NULL;
+        if (isset($this->_pjsipContacts[$endpoint])) {
+            foreach ($this->_pjsipContacts[$endpoint] as $uri => $status) {
+                if (in_array($status, array('Unreachable', 'Removed', 'Unavailable'))) continue;
+                $registered = TRUE;
+                $ip = $this->_uriHost($uri);
+                break;
+            }
+        }
+        if ($objinfo['registered'] !== $registered || $objinfo['ip'] !== $ip) {
+            $objinfo['registered'] = $registered;
+            $objinfo['ip'] = $ip;
+            $this->_bModified = TRUE;
+        }
+    }
+
+    // Evento de enumeración de PJSIPShowContacts
+    function msg_ContactList($sEvent, $params, $sServer, $iPort)
+    {
+        $this->_dumpevent($sEvent, $params);
+        if (!$this->_isEnumEvent($params)) return;
+
+        $endpoint = (isset($params['Endpoint']) && trim($params['Endpoint']) !== '')
+            ? trim($params['Endpoint']) : NULL;
+        if (is_null($endpoint) && isset($params['ObjectName'])) {
+            $p = explode(';@', $params['ObjectName'], 2);
+            $endpoint = trim($p[0]);
+        }
+        if (is_null($endpoint) || $endpoint === '' || !isset($params['Uri'])) return;
+
+        $status = isset($params['Status']) ? $params['Status'] : 'Unknown';
+        $this->_pjsipContacts[$endpoint][$params['Uri']] = $status;
+        $this->_refreshPJSIPEndpoint($endpoint);
+    }
+
+    function msg_ContactListComplete($sEvent, $params, $sServer, $iPort)
+    {
+        $this->_dumpevent($sEvent, $params);
+        $this->_enumComplete($params);
+    }
+
+    // Cambio de estado de un contacto PJSIP (registro, qualify, expiración)
+    function msg_ContactStatus($sEvent, $params, $sServer, $iPort)
     {
         $this->_dumpevent($sEvent, $params);
 
-        if ($this->_enumsInProgress <= 0 || (isset($params['ActionID']) && $params['ActionID'] != $this->_actionid)) return;
+        if (!isset($params['URI']) || !isset($params['ContactStatus'])) return;
+        $endpoint = (isset($params['EndpointName']) && $params['EndpointName'] !== '')
+            ? $params['EndpointName']
+            : (isset($params['AOR']) ? $params['AOR'] : NULL);
+        if (is_null($endpoint) || $endpoint === '') return;
 
-        $this->_enumsInProgress--;
+        $uri = $params['URI'];
+        $status = $params['ContactStatus'];
+        if ($status == 'Removed') {
+            unset($this->_pjsipContacts[$endpoint][$uri]);
+        } elseif (in_array($status, array('Created', 'Updated'))) {
+            // Sólo indica alta/actualización; conservar el estado de qualify conocido
+            if (!isset($this->_pjsipContacts[$endpoint][$uri]))
+                $this->_pjsipContacts[$endpoint][$uri] = 'Unknown';
+        } else {
+            $this->_pjsipContacts[$endpoint][$uri] = $status;
+        }
+        $this->_refreshPJSIPEndpoint($endpoint);
     }
 
-    // Evento que contiene información sobre iteración de QueueStatus
+    // Evento de enumeración de IAXpeerlist
+    function msg_PeerEntry($sEvent, $params, $sServer, $iPort)
+    {
+        $this->_dumpevent($sEvent, $params);
+        if (!$this->_isEnumEvent($params)) return;
+        if (!isset($params['Channeltype']) || !isset($params['ObjectName'])) return;
+
+        if ($params['Channeltype'] == 'IAX') $params['Channeltype'] = 'IAX2';
+        $channel = $params['Channeltype'].'/'.$params['ObjectName'];
+        if (isset($this->_internalState['phones'][$channel])) {
+            $objinfo =& $this->_internalState['phones'][$channel];
+        } elseif (isset($this->_internalState['iptrunks'][$channel])) {
+            $objinfo =& $this->_internalState['iptrunks'][$channel];
+        } else return;
+        $objinfo['registered'] = (isset($params['Status']) && strpos($params['Status'], 'OK') === 0);
+        $objinfo['ip'] = ($objinfo['registered'] && isset($params['IPaddress'])) ? $params['IPaddress'] : NULL;
+    }
+
+    // Evento que termina la enumeración de IAXpeerlist
+    function msg_PeerlistComplete($sEvent, $params, $sServer, $iPort)
+    {
+        $this->_dumpevent($sEvent, $params);
+        $this->_enumComplete($params);
+    }
+
+    // Estado de registro de IAX2 (PJSIP se sigue con ContactStatus)
+    function msg_PeerStatus($sEvent, $params, $sServer, $iPort)
+    {
+        $this->_dumpevent($sEvent, $params);
+        if (!isset($params['Peer']) || !isset($params['PeerStatus'])) return;
+        if (isset($params['ChannelType']) && $params['ChannelType'] == 'PJSIP') return;
+        if (strpos($params['Peer'], 'PJSIP/') === 0) return;
+
+        $trunkinfo =& $this->_identifyTrunk($params['Peer']);
+        if (!is_null($trunkinfo)) {
+            $regs = NULL;
+            $trunkinfo['registered'] = in_array($params['PeerStatus'], array('Registered', 'Reachable'));
+            if (!$trunkinfo['registered']) {
+                $trunkinfo['ip'] = NULL;
+            } elseif (isset($params['Address']) && preg_match('/^\[?(.+?)\]?:\d+$/', $params['Address'], $regs)) {
+                $trunkinfo['ip'] = $regs[1];
+            }
+            $this->_bModified = TRUE;
+        }
+    }
+
+    /****************************** Canales ***********************************/
+
+    // Evento de enumeración de CoreShowChannels
+    function msg_CoreShowChannel($sEvent, $params, $sServer, $iPort)
+    {
+        $this->_dumpevent($sEvent, $params);
+        if (!$this->_isEnumEvent($params) || !isset($params['Channel'])) return;
+
+        $since = NULL;
+        $dur = isset($params['Duration']) ? $this->_parseDuration($params['Duration']) : NULL;
+        if (!is_null($dur)) {
+            $since = time() - $dur;
+        } elseif (isset($params['Uniqueid'])) {
+            // El Uniqueid es realmente un timestamp
+            $a = explode('.', $params['Uniqueid']);
+            $since = (int)$a[0];
+        }
+
+        $trunkinfo =& $this->_identifyTrunk($params['Channel']);
+        if (!is_null($trunkinfo)) {
+            $trunkinfo['active'][$params['Channel']] = array(
+                'Channel'           =>  $params['Channel'],
+                'CallerIDNum'       =>  $this->_filterUnknown($params, 'CallerIDNum'),
+                'CallerIDName'      =>  $this->_filterUnknown($params, 'CallerIDName'),
+                'Since'             =>  $since,
+                'BridgedChannel'    =>  NULL,   // Se completa con BridgeId al terminar
+                'ConnectedLineNum'  =>  $this->_filterUnknown($params, 'ConnectedLineNum'),
+                'ConnectedLineName' =>  $this->_filterUnknown($params, 'ConnectedLineName'),
+                'ChannelStateDesc'  =>  $this->_filterUnknown($params, 'ChannelStateDesc'),
+
+                'Context'           =>  $this->_filterUnknown($params, 'Context'),
+                'Extension'         =>  $this->_filterUnknown($params, 'Exten'),
+                'Priority'          =>  $this->_filterUnknown($params, 'Priority'),
+
+                'Application'       =>  NULL,
+                'AppData'           =>  NULL,
+            );
+        }
+
+        // Agrupar los canales por puente de dos partes (no conferencia ni parqueo)
+        $app = isset($params['Application']) ? $params['Application'] : '';
+        if (isset($params['BridgeId']) && trim($params['BridgeId']) !== '' &&
+            !in_array($app, array('ConfBridge', 'Park', 'ParkAndAnnounce', 'MeetMe'))) {
+            $this->_bridges[$params['BridgeId']][$params['Channel']] = TRUE;
+        }
+    }
+
+    function msg_CoreShowChannelsComplete($sEvent, $params, $sServer, $iPort)
+    {
+        $this->_dumpevent($sEvent, $params);
+        if ($this->_enumsInProgress <= 0) return;
+        if (isset($params['ActionID']) && $params['ActionID'] != $this->_actionid) return;
+        foreach (array_keys($this->_bridges) as $bridgeid) $this->_updateBridgePeers($bridgeid);
+        $this->_enumComplete($params);
+    }
+
+    // Newchannel anuncia la creación de un nuevo canal
+    function msg_Newchannel($sEvent, $params, $sServer, $iPort)
+    {
+        $this->_dumpevent($sEvent, $params);
+        if (!isset($params['Channel'])) return;
+
+        $trunkinfo =& $this->_identifyTrunk($params['Channel']);
+        if (is_null($trunkinfo)) return;
+
+        $trunkinfo['active'][$params['Channel']] = array(
+            'Channel'           =>  $params['Channel'],
+            'CallerIDNum'       =>  $this->_filterUnknown($params, 'CallerIDNum'),
+            'CallerIDName'      =>  $this->_filterUnknown($params, 'CallerIDName'),
+            'Since'             =>  time(),
+            'BridgedChannel'    =>  NULL,
+            'ConnectedLineNum'  =>  NULL,
+            'ConnectedLineName' =>  NULL,
+            'ChannelStateDesc'  =>  $this->_filterUnknown($params, 'ChannelStateDesc'),
+
+            // Para llenar esto se requiere de Newexten
+            'Context'           =>  NULL,
+            'Extension'         =>  NULL,
+            'Priority'          =>  NULL,
+            'Application'       =>  NULL,
+            'AppData'           =>  NULL,
+        );
+        $this->_bModified = TRUE;
+    }
+
+    // Newexten anuncia un avance en la posición de la extensión en el contexto
+    function msg_Newexten($sEvent, $params, $sServer, $iPort)
+    {
+        $this->_dumpevent($sEvent, $params);
+        if (!isset($params['Channel'])) return;
+
+        $exten = isset($params['Exten']) ? $params['Exten']
+            : (isset($params['Extension']) ? $params['Extension'] : NULL);
+
+        /* Para reducir las modificaciones al navegador, sólo se revisarán los
+         * cambios que contienen una extensión numérica */
+        if (is_null($exten) || !preg_match('/^[[:digit:]#*]+$/D', $exten)) return;
+
+        /* Con un canal en estado Down se reciben Newexten con Exten de la
+         * llamada saliente; se ignoran para no estropear el callerid */
+        if (isset($params['ChannelStateDesc']) && $params['ChannelStateDesc'] == 'Down') return;
+
+        $chaninfo =& $this->_findActive($params['Channel']);
+        if (is_null($chaninfo)) return;
+        $chaninfo['Extension'] = $exten;
+        $this->_bModified = TRUE;
+    }
+
+    // NewCallerid anuncia que se tiene actualización de CallerID para el canal
+    function msg_NewCallerid($sEvent, $params, $sServer, $iPort)
+    {
+        $this->_dumpevent($sEvent, $params);
+        if (!isset($params['Channel'])) return;
+
+        $chaninfo =& $this->_findActive($params['Channel']);
+        if (is_null($chaninfo)) return;
+        foreach (array('CallerIDNum', 'CallerIDName') as $p)
+            if (isset($params[$p])) $chaninfo[$p] = $this->_filterUnknown($params, $p);
+        $this->_bModified = TRUE;
+    }
+
+    // NewConnectedLine anuncia cambio de la parte conectada del canal
+    function msg_NewConnectedLine($sEvent, $params, $sServer, $iPort)
+    {
+        $this->_dumpevent($sEvent, $params);
+        if (!isset($params['Channel'])) return;
+
+        $chaninfo =& $this->_findActive($params['Channel']);
+        if (is_null($chaninfo)) return;
+        foreach (array('ConnectedLineNum', 'ConnectedLineName') as $p)
+            if (isset($params[$p])) $chaninfo[$p] = $this->_filterUnknown($params, $p);
+        $this->_bModified = TRUE;
+    }
+
+    // Cambio de estado del canal, puede que tenga Connected*
+    function msg_Newstate($sEvent, $params, $sServer, $iPort)
+    {
+        $this->_dumpevent($sEvent, $params);
+        if (!isset($params['Channel'])) return;
+
+        $chaninfo =& $this->_findActive($params['Channel']);
+        if (is_null($chaninfo)) return;
+        foreach (array('CallerIDNum', 'CallerIDName', 'ConnectedLineNum',
+            'ConnectedLineName', 'ChannelStateDesc') as $p)
+            if (isset($params[$p])) $chaninfo[$p] = $this->_filterUnknown($params, $p);
+        $this->_bModified = TRUE;
+    }
+
+    function msg_Hangup($sEvent, $params, $sServer, $iPort)
+    {
+        $this->_dumpevent($sEvent, $params);
+        if (!isset($params['Channel'])) return;
+
+        $realchan = $this->_realchan($params['Channel']);
+
+        // Quitar el canal de cualquier puente
+        foreach (array_keys($this->_bridges) as $bridgeid) {
+            if (isset($this->_bridges[$bridgeid][$params['Channel']]) || isset($this->_bridges[$bridgeid][$realchan])) {
+                unset($this->_bridges[$bridgeid][$params['Channel']]);
+                unset($this->_bridges[$bridgeid][$realchan]);
+                $this->_updateBridgePeers($bridgeid);
+            }
+        }
+
+        $trunkinfo =& $this->_identifyTrunk($params['Channel']);
+        if (!is_null($trunkinfo)) {
+            foreach (array($params['Channel'], $realchan) as $ch) {
+                if (isset($trunkinfo['active'][$ch])) {
+                    unset($trunkinfo['active'][$ch]);
+                    $this->_bModified = TRUE;
+                }
+            }
+        }
+        unset($trunkinfo);
+
+        // Verificar que se quite canal de colas y conferencias
+        foreach (array('queues', 'conferences') as $objtype) {
+            foreach (array_keys($this->_internalState[$objtype]) as $k) {
+                if (isset($this->_internalState[$objtype][$k]['callers'][$realchan])) {
+                    unset($this->_internalState[$objtype][$k]['callers'][$realchan]);
+                    $this->_bModified = TRUE;
+                }
+            }
+        }
+    }
+
+    /****************************** Puentes ***********************************/
+
+    // Puentes que no representan una llamada entre dos partes
+    private function _isPairBridge($params)
+    {
+        $tech = isset($params['BridgeTechnology']) ? $params['BridgeTechnology'] : '';
+        $type = isset($params['BridgeType']) ? $params['BridgeType'] : '';
+        $creator = isset($params['BridgeCreator']) ? $params['BridgeCreator'] : '';
+        return !(in_array($tech, array('softmix', 'holding_bridge')) ||
+            $type == 'parking' || $creator == 'ConfBridge');
+    }
+
+    /* Recalcula BridgedChannel de los miembros de un puente: sólo un puente de
+     * exactamente dos canales enlaza un par. */
+    private function _updateBridgePeers($bridgeid)
+    {
+        if (!isset($this->_bridges[$bridgeid])) return;
+        $members = array_keys($this->_bridges[$bridgeid]);
+        foreach ($members as $i => $ch) {
+            $peer = (count($members) == 2) ? $members[1 - $i] : NULL;
+            $chaninfo =& $this->_findActive($ch);
+            if (!is_null($chaninfo) && $chaninfo['BridgedChannel'] !== $peer) {
+                $chaninfo['BridgedChannel'] = $peer;
+                $this->_bModified = TRUE;
+            }
+            unset($chaninfo);
+        }
+        if (count($members) == 0) unset($this->_bridges[$bridgeid]);
+    }
+
+    function msg_BridgeEnter($sEvent, $params, $sServer, $iPort)
+    {
+        $this->_dumpevent($sEvent, $params);
+        if (!isset($params['BridgeUniqueid']) || !isset($params['Channel'])) return;
+        if (!$this->_isPairBridge($params)) return;
+
+        $bridgeid = $params['BridgeUniqueid'];
+        $this->_bridges[$bridgeid][$params['Channel']] = TRUE;
+
+        $chaninfo =& $this->_findActive($params['Channel']);
+        if (!is_null($chaninfo)) {
+            foreach (array('ConnectedLineNum', 'ConnectedLineName') as $p) {
+                $v = $this->_filterUnknown($params, $p);
+                if (!is_null($v)) $chaninfo[$p] = $v;
+            }
+            $this->_bModified = TRUE;
+        }
+        unset($chaninfo);
+        $this->_updateBridgePeers($bridgeid);
+    }
+
+    function msg_BridgeLeave($sEvent, $params, $sServer, $iPort)
+    {
+        $this->_dumpevent($sEvent, $params);
+        if (!isset($params['BridgeUniqueid']) || !isset($params['Channel'])) return;
+
+        $bridgeid = $params['BridgeUniqueid'];
+        if (!isset($this->_bridges[$bridgeid][$params['Channel']])) return;
+        unset($this->_bridges[$bridgeid][$params['Channel']]);
+
+        $chaninfo =& $this->_findActive($params['Channel']);
+        if (!is_null($chaninfo) && !is_null($chaninfo['BridgedChannel'])) {
+            $chaninfo['BridgedChannel'] = NULL;
+            $this->_bModified = TRUE;
+        }
+        unset($chaninfo);
+        $this->_updateBridgePeers($bridgeid);
+    }
+
+    function msg_BridgeDestroy($sEvent, $params, $sServer, $iPort)
+    {
+        $this->_dumpevent($sEvent, $params);
+        if (!isset($params['BridgeUniqueid'])) return;
+        $bridgeid = $params['BridgeUniqueid'];
+        if (!isset($this->_bridges[$bridgeid])) return;
+        foreach (array_keys($this->_bridges[$bridgeid]) as $ch) {
+            $chaninfo =& $this->_findActive($ch);
+            if (!is_null($chaninfo) && !is_null($chaninfo['BridgedChannel'])) {
+                $chaninfo['BridgedChannel'] = NULL;
+                $this->_bModified = TRUE;
+            }
+            unset($chaninfo);
+        }
+        unset($this->_bridges[$bridgeid]);
+    }
+
+    /******************************* Colas ************************************/
+
+    private function _setMemberRefresh($queue, $params)
+    {
+        $entry = array(
+            'Interface'     =>  $params['Interface'],
+            'Status'        =>  isset($params['Status']) ? $params['Status'] : NULL,
+            'Paused'        =>  isset($params['Paused']) ? $params['Paused'] : NULL,
+            'MemberName'    =>  isset($params['MemberName']) ? $params['MemberName'] : NULL,
+        );
+        $q =& $this->_internalState['queues'][$queue];
+        foreach ($q['memberRefresh'] as $index => $member) {
+            if ($member['Interface'] === $entry['Interface']) {
+                $q['memberRefresh'][$index] = $entry;
+                return;
+            }
+        }
+        $q['memberRefresh'][] = $entry;
+    }
+
+    // Miembros de cola válidos: con Interface y no Agent/ (chan_agent no existe)
+    private function _validQueueMember($params)
+    {
+        return isset($params['Queue']) && isset($this->_internalState['queues'][$params['Queue']]) &&
+            isset($params['Interface']) && $params['Interface'] !== '' &&
+            strpos($params['Interface'], 'Agent/') !== 0;
+    }
+
+    // Evento de enumeración de QueueStatus
     function msg_QueueMember($sEvent, $params, $sServer, $iPort)
     {
         $this->_dumpevent($sEvent, $params);
+        if (!$this->_isEnumEvent($params) || !$this->_validQueueMember($params)) return;
 
-        if ($this->_enumsInProgress <= 0 || $params['ActionID'] != $this->_actionid) return;
-
-        /*
-        Event: QueueMember
-        Queue: 8001
-        Name: Agent/9000
-        Location: Agent/9000
-        StateInterface: Agent/9000
-        Membership: static
-        Penalty: 0
-        CallsTaken: 0
-        LastCall: 0
-        Status: 5
-        Paused: 0
-        ActionID: gato
-         */
-        if (isset($this->_internalState['queues'][$params['Queue']])) {
-            $this->_internalState['queues'][$params['Queue']]['members'][] = $params['Location'];
-        } 
+        $q =& $this->_internalState['queues'][$params['Queue']];
+        if (!in_array($params['Interface'], $q['members']))
+            $q['members'][] = $params['Interface'];
+        $this->_setMemberRefresh($params['Queue'], $params);
     }
 
-    // Evento que contiene información sobre iteración de QueueStatus
+    // Evento de enumeración de QueueStatus: llamada en espera en la cola
     function msg_QueueEntry($sEvent, $params, $sServer, $iPort)
     {
         $this->_dumpevent($sEvent, $params);
+        if (!$this->_isEnumEvent($params)) return;
+        if (!isset($params['Queue']) || !isset($params['Channel'])) return;
+        if (!isset($this->_internalState['queues'][$params['Queue']])) return;
 
-        if ($this->_enumsInProgress <= 0 || $params['ActionID'] != $this->_actionid) return;
-
-        /*
-        Event: QueueEntry
-        Queue: 8000
-        Position: 1
-        Channel: SIP/1064-00000000
-        Uniqueid: 1378401225.0
-        CallerIDNum: 1064
-        CallerIDName: Alex
-        ConnectedLineNum: unknown
-        ConnectedLineName: unknown
-        Wait: 40
-         */
-        if (isset($this->_internalState['queues'][$params['Queue']])) {
-            if (isset($this->_internalState['queues'][$params['Queue']]['callers'][$params['Channel']])) {
-            	$c =& $this->_internalState['queues'][$params['Queue']]['callers'][$params['Channel']];
-                $c['Position'] = (int)$params['Position'];
-                $c['QueueSince'] = time() - (int)$params['Wait'];
-            }
-        } 
-    }
-
-    function msg_QueueMemberStatus($sEvent, $params, $sServer, $iPort)
-    {
-        $this->_dumpevent($sEvent, $params);
-
-        if (isset($this->_internalState['queues'][$params['Queue']])) {
-            $interface = $params['Interface'];
-            $existingIndex = null;
-
-
-            // Buscar si ya existe un elemento con la misma clave 'Interface'
-            foreach ($this->_internalState['queues'][$params['Queue']]['memberRefresh'] as $index => $member) {
-                if ($member['Interface'] === $interface) {
-                    $existingIndex = $index;
-                    break;
-                }
-            }
-
-            if ($existingIndex !== null) {
-                // Actualizar el elemento existente
-                $this->_internalState['queues'][$params['Queue']]['memberRefresh'][$existingIndex] = [
-                    'Interface' => $params['Interface'],
-                    'Status' => $params['Status'],
-                    'Paused' => $params['Paused'],
-                    'MemberName' => $params['MemberName']
-                ];
-            } else {
-                // Agregar un nuevo elemento si no existe
-                $this->_internalState['queues'][$params['Queue']]['memberRefresh'][] = [
-                    'Interface' => $params['Interface'],
-                    'Status' => $params['Status'],
-                    'Paused' => $params['Paused'],
-                    'MemberName' => $params['MemberName']
-                ];
-            }
-        /*
-        $fileLocation = '/var/www/html/modules/control_panel/' . 'JsonParams.json'; // Reemplaza 'archivo_nombre.json' con el nombre de archivo deseado en formato JSON
-        $jsonString = json_encode($params, JSON_PRETTY_PRINT) . "\n";
-        file_put_contents($fileLocation, $jsonString, FILE_APPEND);
-        */
-            $this->_bModified = TRUE;
-        }
+        $this->_internalState['queues'][$params['Queue']]['callers'][$params['Channel']] = array(
+            'Channel'       =>  $params['Channel'],
+            'CallerIDNum'   =>  $this->_filterUnknown($params, 'CallerIDNum'),
+            'CallerIDName'  =>  $this->_filterUnknown($params, 'CallerIDName'),
+            'Since'         =>  $this->_channelSince($params['Channel']),
+            'Position'      =>  isset($params['Position']) ? (int)$params['Position'] : NULL,
+            'QueueSince'    =>  isset($params['Wait']) ? time() - (int)$params['Wait'] : NULL,
+        );
     }
 
     // Evento que termina la enumeración de QueueStatus
     function msg_QueueStatusComplete($sEvent, $params, $sServer, $iPort)
     {
         $this->_dumpevent($sEvent, $params);
-
-        if ($this->_enumsInProgress <= 0 || (isset($params['ActionID']) && $params['ActionID'] != $this->_actionid)) return;
-
-        $this->_enumsInProgress--;
+        $this->_enumComplete($params);
     }
 
-    function msg_MeetmeList($sEvent, $params, $sServer, $iPort)
+    function msg_QueueMemberStatus($sEvent, $params, $sServer, $iPort)
     {
         $this->_dumpevent($sEvent, $params);
+        if (!$this->_validQueueMember($params)) return;
+        $this->_setMemberRefresh($params['Queue'], $params);
+        $this->_bModified = TRUE;
+    }
 
-        if ($this->_enumsInProgress <= 0 || $params['ActionID'] != $this->_actionid) return;
+    // Mensaje que se emite al agregar un miembro a una cola
+    function msg_QueueMemberAdded($sEvent, $params, $sServer, $iPort)
+    {
+        $this->_dumpevent($sEvent, $params);
+        if (!$this->_validQueueMember($params)) return;
 
-        /*
-        Event: MeetmeList
-        Conference: 8472
-        UserNumber: 1
-        CallerIDNum: 1064
-        CallerIDName: Alex
-        ConnectedLineNum: <unknown>
-        ConnectedLineName: <no name>
-        Channel: SIP/1064-00000001
-        Admin: No
-        Role: Talk and listen
-        MarkedUser: No
-        Muted: No
-        Talking: Not monitored
-         */
-    	if (isset($this->_internalState['conferences'][$params['Conference']])) {
-    		$caller = array(
-                'Channel'   =>  $params['Channel'],
-                'ConfSince' =>  NULL,   // No hay manera de saber desde cuándo se participa
-            );
-            
-            // Intento de averiguar el inicio de la participación de la conferencia
-            $trunkinfo =& $this->_identifyTrunk($params['Channel']);
-            if (!is_null($trunkinfo)) {
-            	if (isset($trunkinfo['active'][$params['Channel']])) {
-                    $caller['ConfSince'] = $trunkinfo['active'][$params['Channel']]['Since'];
-                }
+        $q =& $this->_internalState['queues'][$params['Queue']];
+        if (!in_array($params['Interface'], $q['members']))
+            $q['members'][] = $params['Interface'];
+        $this->_setMemberRefresh($params['Queue'], $params);
+        $this->_bModified = TRUE;
+    }
+
+    // Mensaje que se emite al quitar un miembro de una cola
+    function msg_QueueMemberRemoved($sEvent, $params, $sServer, $iPort)
+    {
+        $this->_dumpevent($sEvent, $params);
+        if (!$this->_validQueueMember($params)) return;
+
+        $q =& $this->_internalState['queues'][$params['Queue']];
+        $k = array_search($params['Interface'], $q['members']);
+        if ($k !== FALSE) array_splice($q['members'], $k, 1);
+        foreach ($q['memberRefresh'] as $index => $member) {
+            if ($member['Interface'] === $params['Interface']) {
+                array_splice($q['memberRefresh'], $index, 1);
+                break;
             }
-            $this->_internalState['conferences'][$params['Conference']]['callers'][$params['Channel']] = $caller;
-    	}
+        }
+        $this->_bModified = TRUE;
     }
 
-    // Evento que termina la enumeración de MeetmeList
-    function msg_MeetmeListComplete($sEvent, $params, $sServer, $iPort)
+    // Mensaje que se emite al entrar una llamada a una cola
+    function msg_QueueCallerJoin($sEvent, $params, $sServer, $iPort)
     {
         $this->_dumpevent($sEvent, $params);
+        if (!isset($params['Queue']) || !isset($params['Channel'])) return;
+        if (!isset($this->_internalState['queues'][$params['Queue']])) return;
 
-        if ($this->_enumsInProgress <= 0 || (isset($params['ActionID']) && $params['ActionID'] != $this->_actionid)) return;
-
-        $this->_enumsInProgress--;
+        $this->_internalState['queues'][$params['Queue']]['callers'][$params['Channel']] = array(
+            'Channel'       =>  $params['Channel'],
+            'CallerIDNum'   =>  $this->_filterUnknown($params, 'CallerIDNum'),
+            'CallerIDName'  =>  $this->_filterUnknown($params, 'CallerIDName'),
+            'Since'         =>  $this->_channelSince($params['Channel']),
+            'Position'      =>  isset($params['Position']) ? (int)$params['Position'] : NULL,
+            'QueueSince'    =>  time(),
+        );
+        $this->_bModified = TRUE;
     }
+
+    // Mensaje que se emite al salir una llamada de la cola
+    function msg_QueueCallerLeave($sEvent, $params, $sServer, $iPort)
+    {
+        $this->_dumpevent($sEvent, $params);
+        if (!isset($params['Queue']) || !isset($params['Channel'])) return;
+        if (!isset($this->_internalState['queues'][$params['Queue']])) return;
+
+        $callers =& $this->_internalState['queues'][$params['Queue']]['callers'];
+        foreach (array($params['Channel'], $this->_realchan($params['Channel'])) as $ch) {
+            if (isset($callers[$ch])) {
+                unset($callers[$ch]);
+                $this->_bModified = TRUE;
+            }
+        }
+    }
+
+    /**************************** Conferencias ********************************/
+
+    private function _conferenceName($params)
+    {
+        if (isset($params['Conference']) && $params['Conference'] !== '') return $params['Conference'];
+        if (isset($params['BridgeName']) && $params['BridgeName'] !== '') return $params['BridgeName'];
+        return NULL;
+    }
+
+    private function _addConferenceCaller($conf, $params, $since)
+    {
+        $this->_internalState['conferences'][$conf]['callers'][$params['Channel']] = array(
+            'Channel'       =>  $params['Channel'],
+            'CallerIDNum'   =>  $this->_filterUnknown($params, 'CallerIDNum'),
+            'CallerIDName'  =>  $this->_filterUnknown($params, 'CallerIDName'),
+            'ConfSince'     =>  $since,
+        );
+    }
+
+    // Evento de enumeración de ConfbridgeListRooms
+    function msg_ConfbridgeListRooms($sEvent, $params, $sServer, $iPort)
+    {
+        $this->_dumpevent($sEvent, $params);
+        if (!$this->_isEnumEvent($params)) return;
+        $conf = $this->_conferenceName($params);
+        if (is_null($conf) || !isset($this->_internalState['conferences'][$conf])) return;
+        if (isset($params['Parties']) && (int)$params['Parties'] > 0)
+            $this->_confRoomsToList[] = $conf;
+    }
+
+    function msg_ConfbridgeListRoomsComplete($sEvent, $params, $sServer, $iPort)
+    {
+        $this->_dumpevent($sEvent, $params);
+        $this->_enumComplete($params);
+    }
+
+    // Evento de enumeración de ConfbridgeList: un participante de la sala
+    function msg_ConfbridgeList($sEvent, $params, $sServer, $iPort)
+    {
+        $this->_dumpevent($sEvent, $params);
+        if (!$this->_isEnumEvent($params) || !isset($params['Channel'])) return;
+        $conf = $this->_conferenceName($params);
+        if (is_null($conf) || !isset($this->_internalState['conferences'][$conf])) return;
+
+        // No hay manera exacta de saber desde cuándo se participa
+        $this->_addConferenceCaller($conf, $params, $this->_channelSince($params['Channel']));
+    }
+
+    function msg_ConfbridgeListComplete($sEvent, $params, $sServer, $iPort)
+    {
+        $this->_dumpevent($sEvent, $params);
+        $this->_enumComplete($params);
+    }
+
+    function msg_ConfbridgeJoin($sEvent, $params, $sServer, $iPort)
+    {
+        $this->_dumpevent($sEvent, $params);
+        if (!isset($params['Channel'])) return;
+        $conf = $this->_conferenceName($params);
+        if (is_null($conf) || !isset($this->_internalState['conferences'][$conf])) return;
+
+        $this->_addConferenceCaller($conf, $params, time());
+        $this->_bModified = TRUE;
+    }
+
+    function msg_ConfbridgeLeave($sEvent, $params, $sServer, $iPort)
+    {
+        $this->_dumpevent($sEvent, $params);
+        if (!isset($params['Channel'])) return;
+        $conf = $this->_conferenceName($params);
+        if (is_null($conf) || !isset($this->_internalState['conferences'][$conf])) return;
+
+        $callers =& $this->_internalState['conferences'][$conf]['callers'];
+        foreach (array($params['Channel'], $this->_realchan($params['Channel'])) as $ch) {
+            if (isset($callers[$ch])) {
+                unset($callers[$ch]);
+                $this->_bModified = TRUE;
+            }
+        }
+    }
+
+    function msg_ConfbridgeEnd($sEvent, $params, $sServer, $iPort)
+    {
+        $this->_dumpevent($sEvent, $params);
+        $conf = $this->_conferenceName($params);
+        if (is_null($conf) || !isset($this->_internalState['conferences'][$conf])) return;
+        if (count($this->_internalState['conferences'][$conf]['callers']) > 0) {
+            $this->_internalState['conferences'][$conf]['callers'] = array();
+            $this->_bModified = TRUE;
+        }
+    }
+
+    /****************************** Parqueo ***********************************/
+
+    /* ParkedCall se recibe tanto al enumerar con ParkedCalls (con ActionID)
+     * como cuando una llamada se parquea (res_parking, Asterisk >= 12). */
+    function msg_ParkedCall($sEvent, $params, $sServer, $iPort)
+    {
+        $this->_dumpevent($sEvent, $params);
+        if (!isset($params['ParkingSpace']) || !isset($params['ParkeeChannel'])) return;
+        if (!isset($this->_internalState['parkinglots'][$params['ParkingSpace']])) return;
+
+        $parklot =& $this->_internalState['parkinglots'][$params['ParkingSpace']];
+        $inicioParqueo = time();
+        if (isset($params['ParkingDuration'])) $inicioParqueo -= (int)$params['ParkingDuration'];
+        $parklot['Channel'] = $params['ParkeeChannel'];
+        $parklot['Since'] = $inicioParqueo;
+        $parklot['Timeout'] = isset($params['ParkingTimeout']) ? (int)$params['ParkingTimeout'] : NULL;
+        $this->_bModified = TRUE;
+    }
+
+    // Evento que termina la enumeración de ParkedCalls
+    function msg_ParkedCallsComplete($sEvent, $params, $sServer, $iPort)
+    {
+        $this->_dumpevent($sEvent, $params);
+        $this->_enumComplete($params);
+    }
+
+    // La llamada parqueada en el espacio fue reemplazada por otro canal
+    function msg_ParkedCallSwap($sEvent, $params, $sServer, $iPort)
+    {
+        $this->_dumpevent($sEvent, $params);
+        if (!isset($params['ParkingSpace']) || !isset($params['ParkeeChannel'])) return;
+        if (!isset($this->_internalState['parkinglots'][$params['ParkingSpace']])) return;
+        $this->_internalState['parkinglots'][$params['ParkingSpace']]['Channel'] = $params['ParkeeChannel'];
+        $this->_bModified = TRUE;
+    }
+
+    private function _clearParkingSpace($params)
+    {
+        if (!isset($params['ParkingSpace'])) return;
+        if (!isset($this->_internalState['parkinglots'][$params['ParkingSpace']])) return;
+
+        $parklot =& $this->_internalState['parkinglots'][$params['ParkingSpace']];
+        if (isset($params['ParkeeChannel']) && !is_null($parklot['Channel']) &&
+            $parklot['Channel'] !== $params['ParkeeChannel']) return;
+        $parklot['Channel'] = NULL;
+        $parklot['Since'] = NULL;
+        $parklot['Timeout'] = NULL;
+        $this->_bModified = TRUE;
+    }
+
+    // La llamada sale de parqueo por timeout
+    function msg_ParkedCallTimeOut($sEvent, $params, $sServer, $iPort)
+    {
+        $this->_dumpevent($sEvent, $params);
+        $this->_clearParkingSpace($params);
+    }
+
+    // La llamada sale de parqueo por colgado remoto
+    function msg_ParkedCallGiveUp($sEvent, $params, $sServer, $iPort)
+    {
+        $this->_dumpevent($sEvent, $params);
+        $this->_clearParkingSpace($params);
+    }
+
+    // La llamada ha sido recogida del parqueo
+    function msg_UnParkedCall($sEvent, $params, $sServer, $iPort)
+    {
+        $this->_dumpevent($sEvent, $params);
+        $this->_clearParkingSpace($params);
+    }
+
+    /******************************* DAHDI ************************************/
 
     function msg_DAHDIShowChannels($sEvent, $params, $sServer, $iPort)
     {
         $this->_dumpevent($sEvent, $params);
-
-        if ($this->_enumsInProgress <= 0 || $params['ActionID'] != $this->_actionid) return;
+        if (!$this->_isEnumEvent($params) || !isset($params['DAHDIChannel'])) return;
 
         $chan = $params['DAHDIChannel'];
         if (isset($this->_internalState['dahdi']['chan2span'][$chan])) {
@@ -824,9 +1288,17 @@ class paloControlPanelStatus extends paloInterfaceSSE
         }
     }
 
+    // Evento que termina la enumeración de DAHDIShowChannels
+    function msg_DAHDIShowChannelsComplete($sEvent, $params, $sServer, $iPort)
+    {
+        $this->_dumpevent($sEvent, $params);
+        $this->_enumComplete($params);
+    }
+
     function msg_Alarm($sEvent, $params, $sServer, $iPort)
     {
         $this->_dumpevent($sEvent, $params);
+        if (!isset($params['Channel'])) return;
 
         $chan = $params['Channel'];
         if (isset($this->_internalState['dahdi']['chan2span'][$chan])) {
@@ -839,6 +1311,7 @@ class paloControlPanelStatus extends paloInterfaceSSE
     function msg_AlarmClear($sEvent, $params, $sServer, $iPort)
     {
         $this->_dumpevent($sEvent, $params);
+        if (!isset($params['Channel'])) return;
 
         $chan = $params['Channel'];
         if (isset($this->_internalState['dahdi']['chan2span'][$chan])) {
@@ -848,854 +1321,97 @@ class paloControlPanelStatus extends paloInterfaceSSE
         }
     }
 
-    // Evento que termina la enumeración de DAHDIShowChannels
-    function msg_DAHDIShowChannelsComplete($sEvent, $params, $sServer, $iPort)
-    {
-        $this->_dumpevent($sEvent, $params);
-
-        if ($this->_enumsInProgress <= 0 || (isset($params['ActionID']) && $params['ActionID'] != $this->_actionid)) return;
-
-        $this->_enumsInProgress--;
-    }
-    
     // Evento que avisa por qué span y canal-B pasa una llamada DAHDI
     function msg_DAHDIChannel($sEvent, $params, $sServer, $iPort)
     {
         $this->_dumpevent($sEvent, $params);
-
-    /*
-    Llamada analógica:
-
-    DEBUG: paloControlPanelStatus::msg_Default
-    retraso => 0.0089941024780273
-    dahdichannel: => Array
-    (
-        [Event] => DAHDIChannel
-        [Privilege] => call,all
-        [Channel] => DAHDI/5-1
-        [Uniqueid] => 1378934257.52
-        [DAHDISpan] => 1
-        [DAHDIChannel] => 5
-        [local_timestamp_received] => 1378934257.6046
-    )
-
-    Llamada digital:
-
-    2013-10-04 17:15:40: DEBUG: paloControlPanelStatus::_dumpevent
-    retraso => 0.69087481498718
-    dahdichannel: => Array
-    (
-        [Event] => DAHDIChannel
-        [Privilege] => call,all
-        [Channel] => DAHDI/i2/304-9
-        [Uniqueid] => 1380924939.34
-        [DAHDISpan] => 2
-        [DAHDIChannel] => 32
-        [local_timestamp_received] => 1380924939.7722
-    )
-     */
+        if (!isset($params['Channel']) || !isset($params['DAHDIChannel']) || !isset($params['DAHDISpan'])) return;
 
         $trunkinfo =& $this->_identifyTrunk($params['Channel']);
         if (is_null($trunkinfo)) {
-            file_put_contents('/tmp/debug-control_panel-events.txt',
-                "Failed to identify trunk for channel {$params['Channel']}".
-                print_r($trunkinfo, 1), FILE_APPEND);
+            $this->_debuglog("Failed to identify trunk for channel {$params['Channel']}");
             return;
         }
-     
-        /* Un evento DAHDIChannel puede tanto mandar un canal a un B-channel 
+
+        /* Un evento DAHDIChannel puede tanto mandar un canal a un B-channel
          * específico, como indicar que el canal queda sin asociación con un
          * B-channel. En este momento se espera que el canal esté debajo de
          * la lista 'active' del trunk. */
         if (!isset($trunkinfo['active'][$params['Channel']])) {
-        	file_put_contents('/tmp/debug-control_panel-events.txt',
-                "Channel {$params['Channel']} not found under trunkinfo: ".
-                print_r($trunkinfo, 1), FILE_APPEND);
+            $this->_debuglog("Channel {$params['Channel']} not found under trunkinfo");
             return;
         }
         $chaninfo = $trunkinfo['active'][$params['Channel']];
         unset($trunkinfo['active'][$params['Channel']]);
         unset($trunkinfo);
         $this->_bModified = TRUE;
-        
+
         /* Para un canal, DAHDIChannel puede ser un número de canal, -1 o pseudo */
         $chan = $params['DAHDIChannel'];
         $span = $params['DAHDISpan'];
         if (ctype_digit($chan) && isset($this->_internalState['dahdi']['chan2span'][$chan])) {
-            if ($span != $this->_internalState['dahdi']['chan2span'][$chan]) {
-                file_put_contents('/tmp/debug-control_panel-events.txt',
-                    "Channel placed at unexpected span, going by map: event: ".
-                        print_r($params, 1)."\ndahdi: ".print_r($this->_internalState['dahdi'], 1),
-                    FILE_APPEND);
-            }
-        	$span = $this->_internalState['dahdi']['chan2span'][$chan];            
+            $span = $this->_internalState['dahdi']['chan2span'][$chan];
             $trunkinfo =& $this->_internalState['dahdi']['spans'][$span]['chan'][$chan];
         } elseif (isset($this->_internalState['dahdi']['spans'][$span])) {
-        	$trunkinfo =& $this->_internalState['dahdi']['spans'][$span];
+            $trunkinfo =& $this->_internalState['dahdi']['spans'][$span];
         } else {
-            file_put_contents('/tmp/debug-control_panel-events.txt',
-                "Unrecognized span (channel lost), event: ".
-                    print_r($params, 1)."\ndahdi: ".print_r($this->_internalState['dahdi'], 1),
-                FILE_APPEND);
-        	return;
+            $this->_debuglog("Unrecognized span (channel lost) for {$params['Channel']}");
+            return;
         }
 
         $trunkinfo['active'][$params['Channel']] = $chaninfo;
     }
-    
-    /* ATENCIÓN: este evento se recibe tanto al enumerar con ParkedCalls, como 
-     * independientemente cuando una llamada se parquea. Para la enumeración,
-     * el ActionID estará seteado.
-     */
-    function msg_ParkedCall($sEvent, $params, $sServer, $iPort)
-    {
-        $this->_dumpevent($sEvent, $params);
 
-        /*
-        Event: ParkedCall
-        Parkinglot: default
-        Exten: 71
-        Channel: SIP/1064-00000004
-        From: IAX2/1099-2234
-        Timeout: 41
-        Duration: 4
-        CallerIDNum: 1064
-        CallerIDName: Alex
-        ConnectedLineNum: 
-        ConnectedLineName: 
-        ActionID: gatito
-         */
-        /*
-        Event: ParkedCall
-        Privilege: call,all
-        Exten: 71
-        Channel: SIP/1064-00000013
-        Parkinglot: default
-        From: SIP/1065-00000014
-        Timeout: 45
-        CallerIDNum: 1064
-        CallerIDName: Alex
-        ConnectedLineNum: 1065
-        ConnectedLineName: device
-        Uniqueid: 1380209988.23
-         */         
-        if (isset($this->_internalState['parkinglots'][$params['Exten']])) {
-        	$parklot = &$this->_internalState['parkinglots'][$params['Exten']];
-            $inicioParqueo = time();
-            if (isset($params['Duration'])) $inicioParqueo -= (int)$params['Duration'];
-            $parklot['Channel'] = $params['Channel'];
-            $parklot['Since'] = $inicioParqueo;
-            $parklot['Timeout'] = (int)$params['Timeout'];
-            $this->_bModified = TRUE;
-        }
-    }
-    
-    // Evento que termina la enumeración de ParkedCalls
-    function msg_ParkedCallsComplete($sEvent, $params, $sServer, $iPort)
-    {
-        $this->_dumpevent($sEvent, $params);
-
-        if ($this->_enumsInProgress <= 0 || (isset($params['ActionID']) && $params['ActionID'] != $this->_actionid)) return;
-
-        $this->_enumsInProgress--;
-    }
-
-    // Evento que indica que una llamada sale de parqueo por timeout
-    function msg_ParkedCallTimeOut($sEvent, $params, $sServer, $iPort)
-    {
-        $this->_dumpevent($sEvent, $params);
-
-/*
-Event: ParkedCallTimeOut
-Privilege: call,all
-Exten: 71
-Channel: SIP/1064-00000013
-Parkinglot: default
-CallerIDNum: 1064
-CallerIDName: Alex
-ConnectedLineNum: 1065
-ConnectedLineName: device
-UniqueID: 1380209988.23
- */
-        
-        if (isset($this->_internalState['parkinglots'][$params['Exten']])) {
-            $parklot = &$this->_internalState['parkinglots'][$params['Exten']];
-            $parklot['Channel'] = NULL;
-            $parklot['Since'] = NULL;
-            $parklot['Timeout'] = NULL;
-            $this->_bModified = TRUE;
-        }
-    }
-
-    // Evento que indica que una llamada sale de parqueo por colgado remoto
-    function msg_ParkedCallGiveUp($sEvent, $params, $sServer, $iPort)
-    {
-        $this->_dumpevent($sEvent, $params);
-
-        if (isset($this->_internalState['parkinglots'][$params['Exten']])) {
-            $parklot = &$this->_internalState['parkinglots'][$params['Exten']];
-            $parklot['Channel'] = NULL;
-            $parklot['Since'] = NULL;
-            $parklot['Timeout'] = NULL;
-            $this->_bModified = TRUE;
-        }
-    }
-
-    // Evento que indica que una llamada ha sido recogida del parqueo
-    function msg_UnParkedCall($sEvent, $params, $sServer, $iPort)
-    {
-        $this->_dumpevent($sEvent, $params);
-
-        if (isset($this->_internalState['parkinglots'][$params['Exten']])) {
-            $parklot = &$this->_internalState['parkinglots'][$params['Exten']];
-            $parklot['Channel'] = NULL;
-            $parklot['Since'] = NULL;
-            $parklot['Timeout'] = NULL;
-            $this->_bModified = TRUE;
-        }
-    }
-
-    // Newchannel anuncia la creación de un nuevo canal
-    function msg_Newchannel($sEvent, $params, $sServer, $iPort)
-    {
-        $this->_dumpevent($sEvent, $params);
-
-/*
-    [Event] => Newchannel
-    [Privilege] => call,all
-    [Channel] => SIP/1064-00000006
-    [ChannelState] => 0
-    [ChannelStateDesc] => Down
-    [CallerIDNum] => 1064
-    [CallerIDName] => device
-    [AccountCode] => 
-    [Exten] => 1099
-    [Context] => from-internal
-    [Uniqueid] => 1378845796.24
-    [local_timestamp_received] => 1378845796.5759
- */
-    	$trunkinfo =& $this->_identifyTrunk($params['Channel']);
-        if (is_null($trunkinfo)) return;
-
-        $activeinfo = array(
-            'Channel'           =>  $params['Channel'],
-            'CallerIDNum'       =>  $this->_filterUnknown($params, 'CallerIDNum'),
-            'CallerIDName'      =>  $this->_filterUnknown($params, 'CallerIDName'),
-            'Since'             =>  time(),
-            'BridgedChannel'    =>  NULL,
-            'ConnectedLineNum'  =>  NULL,
-            'ConnectedLineName' =>  NULL,
-            'ChannelStateDesc'  =>  $params['ChannelStateDesc'],
-
-            // Para llenar esto se requiere de Newexten
-            'Context'           =>  NULL,
-            'Extension'         =>  NULL,
-            'Priority'          =>  NULL,
-            'Application'       =>  NULL,
-            'AppData'           =>  NULL,
-        );
-        $trunkinfo['active'][$params['Channel']] = $activeinfo;
-        $this->_bModified = TRUE;
-    }
-    
-    // Newexten anuncia un avance en la posición de la extensión en el contexto
-    function msg_Newexten($sEvent, $params, $sServer, $iPort)
-    {
-        $this->_dumpevent($sEvent, $params);
-
-/*
-newexten: => Array
-(
-    [Event] => Newexten
-    [Privilege] => dialplan,all
-    [Channel] => SIP/1064-00000001
-    [Context] => from-internal
-    [Extension] => 1234
-    [Priority] => 1
-    [Application] => Playback
-    [AppData] => demo-congrats
-    [Uniqueid] => 1380038460.1
-    [local_timestamp_received] => 1380038460.3223
-)
- */
-     	/* Para reducir las modificaciones al navegador, sólo se revisarán los
-         * cambios que contienen una extensión numérica */
-        if (!preg_match('/^[[:digit:]#*]+$/', $params['Extension'])) return;
-         
-        $trunkinfo =& $this->_identifyTrunk($params['Channel']);
-        if (is_null($trunkinfo)) return;
-        if (isset($trunkinfo['active'][$params['Channel']])) {
-            $chaninfo =& $trunkinfo['active'][$params['Channel']];
-
-            /* Con Asterisk16 se reciben eventos de Canal down con Exten configurado, con lo que se estropea
-               la vista de callerid o connectedlinenum porque se asume llamado saliente al header Exten,
-               por lo tanto ignoramos configurar Exten en el state Down  */
-            if(isset($params['ChannelStateDesc'])) {
-                if($params['ChannelStateDesc']<>'Down') {
-                    foreach (array('Extension', /*'Context', 'Priority', 'Application', 'AppData'*/) as $p) {
-                        if (isset($params[$p])) {
-                            $chaninfo[$p] = $this->_filterUnknown($params, $p);
-                        }
-                    }
-                }
-            } else {
-                /* Los campos a excepción de Extension se ignoran porque los cambios
-                 * fluyen demasiado rápido y generan demasiados eventos. */
-                foreach (array('Extension', /*'Context', 'Priority', 'Application', 'AppData'*/) as $p) {
-                    if (isset($params[$p])) {
-                        $chaninfo[$p] = $this->_filterUnknown($params, $p);
-                    }
-                }
-            }
-            $this->_bModified = TRUE;
-        }
-    }
-    
-    // NewCallerid anuncia que se tiene actualización de CallerID para el canal
-    function msg_NewCallerid($sEvent, $params, $sServer, $iPort)
-    {
-        $this->_dumpevent($sEvent, $params);
-
-/*
-    [Event] => NewCallerid
-    [Privilege] => call,all
-    [Channel] => IAX2/1099-4615
-    [CallerIDNum] => 1099
-    [CallerIDName] => 
-    [Uniqueid] => 1378845796.25
-    [CID-CallingPres] => 0 (Presentation Allowed, Not Screened)
-    [local_timestamp_received] => 1378845796.7249
- */
-        $trunkinfo =& $this->_identifyTrunk($params['Channel']);
-        if (is_null($trunkinfo)) return;
-        
-        if (isset($trunkinfo['active'][$params['Channel']])) {
-            $chaninfo =& $trunkinfo['active'][$params['Channel']];
-            foreach (array('CallerIDNum', 'CallerIDName') as $p)
-                if (isset($params[$p])) $chaninfo[$p] = $this->_filterUnknown($params, $p);
-            $this->_bModified = TRUE;
-    	}
-    }
-
-    // Cambio de estado del canal, puede que tenga Connected*
-    function msg_Newstate($sEvent, $params, $sServer, $iPort)
-    {
-        $this->_dumpevent($sEvent, $params);
-
-/*
-    [Event] => Newstate
-    [Privilege] => call,all
-    [Channel] => IAX2/1099-4615
-    [ChannelState] => 5
-    [ChannelStateDesc] => Ringing
-    [CallerIDNum] => 1099
-    [CallerIDName] => 
-    [ConnectedLineNum] => 1064
-    [ConnectedLineName] => Alex
-    [Uniqueid] => 1378845796.25
-    [local_timestamp_received] => 1378845796.7249
- */
-        $trunkinfo =& $this->_identifyTrunk($params['Channel']);
-        if (is_null($trunkinfo)) return;
-
-        if (isset($trunkinfo['active'][$params['Channel']])) {
-            $chaninfo =& $trunkinfo['active'][$params['Channel']];
-            foreach (array('CallerIDNum', 'CallerIDName', 'ConnectedLineNum',
-                'ConnectedLineName', 'ChannelStateDesc') as $p)
-                if (isset($params[$p])) $chaninfo[$p] = $this->_filterUnknown($params, $p);
-            $this->_bModified = TRUE;
-        }
-    }
-
-    function msg_BridgeDestroy($sEvent, $params, $sServer, $iPort) {
-        unset($this->_bridges[$params['BridgeUniqueid']]);
-    }
-
-    function msg_BridgeEnter($sEvent, $params, $sServer, $iPort) {
-        $numchannels = $params['BridgeNumChannels'];
-        $this->_bridges[$params['BridgeUniqueid']]['Channel'.$numchannels]=$params['Channel'];
-        $this->_bridges[$params['BridgeUniqueid']]['Uniqueid'.$numchannels]=$params['Uniqueid'];
-        $this->_bridges[$params['BridgeUniqueid']]['CallerID'.$numchannels]=$params['ConnectedLineNum'];
-
-        if($numchannels == 2) {
-            $this->_bridges[$params['BridgeUniqueid']]['Event']='Bridge';
-            $this->_bridges[$params['BridgeUniqueid']]['Bridgesate']='Link';
-            $this->msg_Bridge('Bridge', $this->_bridges[$params['BridgeUniqueid']], $sServer, $iPort);
-        }
-    }
-
-    function msg_Bridge($sEvent, $params, $sServer, $iPort)
-    {
-        $this->_dumpevent($sEvent, $params);
-
-/*
-    [Event] => Bridge
-    [Privilege] => call,all
-    [Bridgestate] => Link
-    [Bridgetype] => core
-    [Channel1] => SIP/1064-00000006
-    [Channel2] => IAX2/1099-4615
-    [Uniqueid1] => 1378845796.24
-    [Uniqueid2] => 1378845796.25
-    [CallerID1] => 1064
-    [CallerID2] => 1099
-    [local_timestamp_received] => 1378845803.547
- */
-        for ($i = 1; $i <= 2; $i++) {
-        	$ch1 = 'Channel'.$i;
-            $ch2 = 'Channel'.(3 - $i);
-            $trunkinfo =& $this->_identifyTrunk($params[$ch1]);
-            if (!is_null($trunkinfo)) {
-                if (isset($trunkinfo['active'][$params[$ch1]])) {
-                    $chaninfo =& $trunkinfo['active'][$params[$ch1]];
-                    if ($params['Bridgestate'] == 'Link') {
-                        $chaninfo['BridgedChannel'] = $params[$ch2];
-                        $chaninfo['ConnectedLineNum'] = $params['CallerID1'];
-                    } elseif ($params['Bridgestate'] == 'Unlink') {
-                        $chaninfo['BridgedChannel'] = NULL;
-                    }
-                    $this->_bModified = TRUE;
-                }
-            }
-        }
-    }
-
-    function msg_Hangup($sEvent, $params, $sServer, $iPort)
-    {
-        $this->_dumpevent($sEvent, $params);
-
-/*
-    [Event] => Hangup
-    [Privilege] => call,all
-    [Channel] => SIP/1064-00000006
-    [Uniqueid] => 1378845796.24
-    [CallerIDNum] => 1064
-    [CallerIDName] => Alex
-    [ConnectedLineNum] => <unknown>
-    [ConnectedLineName] => <unknown>
-    [AccountCode] => 
-    [Cause] => 16
-    [Cause-txt] => Normal Clearing
-    [local_timestamp_received] => 1378848238.0673
- */
-        $trunkinfo =& $this->_identifyTrunk($params['Channel']);
-        if (is_null($trunkinfo)) {
-            return;
-        }
-        
-        $realchan = $this->_realchan($params['Channel']);
-        if (isset($trunkinfo['active'][$realchan])) {
-            unset($trunkinfo['active'][$realchan]);
-            $this->_bModified = TRUE;
-        } else {
-        }
-        
-        // Verificar que se quite canal de colas y conferencias
-        foreach (array_keys($this->_internalState['queues']) as $queue) {
-            if (isset($this->_internalState['queues'][$queue]['callers'][$realchan])) {
-                unset($this->_internalState['queues'][$queue]['callers'][$realchan]);
-                $this->_bModified = TRUE;
-                
-                file_put_contents('/tmp/debug-control_panel-events.txt',
-                    "Failed to process previous Leave event on now-stale call in queue $queue\n",
-                    FILE_APPEND);
-            }
-        }
-
-        foreach (array_keys($this->_internalState['conferences']) as $conf) {
-            if (isset($this->_internalState['conferences'][$conf]['callers'][$realchan])) {
-                unset($this->_internalState['conferences'][$conf]['callers'][$realchan]);
-                $this->_bModified = TRUE;
-                
-                file_put_contents('/tmp/debug-control_panel-events.txt',
-                    "Failed to process previous MeetmeLeave event on now-stale call in conference $conf\n",
-                    FILE_APPEND);
-            }
-        }
-    }
+    /***************************** Voicemail **********************************/
 
     // Mensaje que se emite si hay un nuevo mensaje de voicemail
     function msg_MessageWaiting($sEvent, $params, $sServer, $iPort)
     {
         $this->_dumpevent($sEvent, $params);
+        if (!isset($params['Mailbox'])) return;
 
-    	/*
-        Event: MessageWaiting
-        Mailbox: 1064@default
-        Waiting: 1
-        New: 2
-        Old: 3 
-
-        Event: MessageWaiting
-        Privilege: call,all
-        Mailbox: 1064@default
-        Waiting: 1
-        */
         foreach (array_keys($this->_internalState['phones']) as $trunk) {
-        	if ($this->_internalState['phones'][$trunk]['mailbox'] == $params['Mailbox']) {
-                if ($params['Waiting'] == '1') {
-                    // TODO: no hay mensaje que actualice UrgMessages
+            if ($this->_internalState['phones'][$trunk]['mailbox'] == $params['Mailbox']) {
+                if (isset($params['Waiting']) && $params['Waiting'] == '1') {
                     if (isset($params['New']))
                         $this->_internalState['phones'][$trunk]['NewMessages'] = (int)$params['New'];
                     if (isset($params['Old']))
                         $this->_internalState['phones'][$trunk]['OldMessages'] = (int)$params['Old'];
                 } else {
-                	$this->_internalState['phones'][$trunk]['NewMessages'] = 0;
+                    $this->_internalState['phones'][$trunk]['NewMessages'] = 0;
                     $this->_internalState['phones'][$trunk]['OldMessages'] = 0;
                 }
                 $this->_bModified = TRUE;
-        		break;
-        	}
-        }
-    }
-
-    // Mensaje que se emite en actualización de estado de registro de SIP
-    function msg_PeerStatus($sEvent, $params, $sServer, $iPort)
-    {
-        $this->_dumpevent($sEvent, $params);
-
-/*
-peerstatus: => Array
-(
-    [Event] => PeerStatus
-    [Privilege] => system,all
-    [ChannelType] => SIP
-    [Peer] => SIP/1064
-    [PeerStatus] => Registered
-    [Address] => 192.168.0.11:5060
-    [local_timestamp_received] => 1381368086.7617
-)
-2013-10-09 20:21:26: DEBUG: paloControlPanelStatus::_dumpevent
-retraso => 0.022648811340332
-peerstatus: => Array
-(
-    [Event] => PeerStatus
-    [Privilege] => system,all
-    [ChannelType] => SIP
-    [Peer] => SIP/1064
-    [PeerStatus] => Reachable
-    [Time] => 19
-    [local_timestamp_received] => 1381368086.7768
-)
- */
-        $trunkinfo =& $this->_identifyTrunk($params['Peer']);
-        if (!is_null($trunkinfo)) {
-            $regs = NULL;
-            $trunkinfo['registered'] = in_array($params['PeerStatus'], array('Registered', 'Reachable'));
-            if (!$trunkinfo['registered']) {
-            	$trunkinfo['ip'] = NULL;
-            } elseif (isset($params['Address']) && preg_match('/^(.+):\d+$/', $params['Address'], $regs)) {
-            	$trunkinfo['ip'] = $regs[1];
-            }
-            $this->_bModified = TRUE;
-        }
-    }
-
-    function msg_QueueCallerJoin($sEvent, $params, $sServer, $iPort)
-    {
-        $this->msg_Join($sEvent, $params, $sServer, $iPort);
-    }
-
-    function msg_QueueCallerLeave($sEvent, $params, $sServer, $iPort)
-    {
-        $this->msg_Leave($sEvent, $params, $sServer, $iPort);
-    }
-
-    // Mensaje que se emite al entrar una llamada a una cola
-    function msg_Join($sEvent, $params, $sServer, $iPort)
-    {
-        $this->_dumpevent($sEvent, $params);
-
-/*
-    [Event] => Join
-    [Privilege] => call,all
-    [Channel] => SIP/516-0000b4e5
-    [CallerIDNum] => 516
-    [CallerIDName] => Carlos Freire
-    [ConnectedLineNum] => unknown
-    [ConnectedLineName] => unknown
-    [Queue] => 2000
-    [Position] => 2
-    [Count] => 2
-    [Uniqueid] => 1378926036.75603
-    [local_timestamp_received] => 1378926090.1298
- */
-        if (isset($this->_internalState['queues'][$params['Queue']])) {
-            $c = array(
-                'Channel'       =>  $params['Channel'],
-                'CallerIDNum'   =>  $this->_filterUnknown($params, 'CallerIDNum'),
-                'CallerIDName'  =>  $this->_filterUnknown($params, 'CallerIDName'),
-                'Since'         =>  NULL,
-                'Position'      =>  (int)$params['Position'],
-                'QueueSince'    =>  time(),
-            );
-            $trunkinfo =& $this->_identifyTrunk($params['Channel']);
-            if (!is_null($trunkinfo)) {
-                /*
-            	if (isset($trunkinfo['Since'])) {
-            		$c['Since'] = $trunkinfo['Since'];
-            	}
-                */
-                if (isset($trunkinfo['active'][$params['Channel']])) {
-                	$c['Since'] = $trunkinfo['active'][$params['Channel']]['Since'];
-                }
-            }
-            $this->_internalState['queues'][$params['Queue']]['callers'][$params['Channel']] = $c;
-            $this->_bModified = TRUE;
-        } 
-    }
-
-    // Mensaje que se emite al salir una llamada de la cola
-    function msg_Leave($sEvent, $params, $sServer, $iPort)
-    {
-        $this->_dumpevent($sEvent, $params);
-
-/*
-    [Event] => Leave
-    [Privilege] => call,all
-    [Channel] => SIP/516-0000b4e5
-    [Queue] => 2000
-    [Count] => 1
-    [Position] => 2
-    [Uniqueid] => 1378926036.75603
-    [local_timestamp_received] => 1378926091.3016
- */
-        if (isset($this->_internalState['queues'][$params['Queue']])) {
-            $realchan = $this->_realchan($params['Channel']);
-            if (isset($this->_internalState['queues'][$params['Queue']]['callers'][$realchan])) {
-            	unset($this->_internalState['queues'][$params['Queue']]['callers'][$realchan]);
-                $this->_bModified = TRUE;
-            } else {
+                break;
             }
         }
     }
 
-    // Mensaje que se emite al agregar un agente a una cola
-    function msg_QueueMemberAdded($sEvent, $params, $sServer, $iPort)
-    {
-        $this->_dumpevent($sEvent, $params);
+    /**************************************************************************/
 
-        if (isset($this->_internalState['queues'][$params['Queue']])) {
-            if (!in_array($params['Location'], $this->_internalState['queues'][$params['Queue']]['members'])) {
-            	$this->_internalState['queues'][$params['Queue']]['members'][] = $params['Location'];
-                $this->_bModified = TRUE;
-            }
-        }
-    }
-
-    // Mensaje que se emite al quitar un agente de una cola
-    function msg_QueueMemberRemoved($sEvent, $params, $sServer, $iPort)
-    {
-        $this->_dumpevent($sEvent, $params);
-
-        if (isset($this->_internalState['queues'][$params['Queue']])) {
-            $k = array_search($params['Location'], $this->_internalState['queues'][$params['Queue']]['members']);
-            if ($k !== FALSE) {
-            	array_splice($this->_internalState['queues'][$params['Queue']]['members'], $k, 1);
-                $this->_bModified = TRUE;
-            }
-        }
-    }
-
-    function msg_ConfbridgeLeave($sEvent, $params, $sServer, $iPort)
-    {
-        $this->_dumpevent($sEvent, $params);
-/*
-    [Event] => ConfbridgeLeave
-    [Privilege] => call,all
-    [Conference] => 700
-    [BridgeUniqueid] => 3f2064bf-dd48-48f7-9ecb-a839153c0960
-    [BridgeType] => base
-    [BridgeTechnology] => softmix
-    [BridgeCreator] => ConfBridge
-    [BridgeName] => 700
-    [BridgeNumChannels] => 3
-    [BridgeVideoSourceMode] => none
-    [Channel] => SIP/202-0000005c
-    [ChannelState] => 6
-    [ChannelStateDesc] => Up
-    [CallerIDNum] => 202
-    [CallerIDName] => Armando Garabano
-    [ConnectedLineNum] => <unknown>
-    [ConnectedLineName] => <unknown>
-    [Language] => es
-    [AccountCode] => Saliente
-    [Context] => from-internal
-    [Exten] => STARTMEETME
-    [Priority] => 4
-    [Uniqueid] => 1617916152.753
-    [Linkedid] => 1617916152.753
-    [ChanVariable] => DIALERVAR=
-    [Admin] => No
-    [local_timestamp_received] => 1617916170.2488
-
-*/
-
-        $newparam = array();
-        $newparam['Event']             = 'MeetmeLeave';
-        $newparam['Channel']           = $params['Channel'];
-        $newparam['Uniqueid']          = $params['Uniqueid'];
-        $newparam['Meetme']            = $params['BridgeName'];
-        $newparam['Usernum']           = $params['BridgeNumChannels'];
-        $newparam['CallerIDNum']       = $params['CallerIDNum'];
-        $newparam['CallerIDName']      = $params['CallerIDName'];
-        $newparam['ConnectedLineNum']  = $params['CallerIDNum'];
-        $newparam['ConnectedLineName'] = $params['CallerIDName'];
-
-        $this->msg_MeetmeLeave('MeetmeLeave', $newparam, $sServer, $iPort);
-
-    }
-
-
-    function msg_ConfbridgeJoin($sEvent, $params, $sServer, $iPort)
-    {
-        $this->_dumpevent($sEvent, $params);
- /*
-    [Event] => ConfbridgeJoin
-    [Privilege] => call,all
-    [Conference] => 700
-    [BridgeUniqueid] => 06b0a074-fe57-4760-9d83-c848b99c2518
-    [BridgeType] => base
-    [BridgeTechnology] => softmix
-    [BridgeCreator] => ConfBridge
-    [BridgeName] => 700
-    [BridgeNumChannels] => 3
-    [BridgeVideoSourceMode] => none
-    [Channel] => SIP/202-0000005b
-    [ChannelState] => 6
-    [ChannelStateDesc] => Up
-    [CallerIDNum] => 202
-    [CallerIDName] => Armando Garabano
-    [ConnectedLineNum] => <unknown>
-    [ConnectedLineName] => <unknown>
-    [Language] => es
-    [AccountCode] => Saliente
-    [Context] => from-internal
-    [Exten] => STARTMEETME
-    [Priority] => 4
-    [Uniqueid] => 1617915621.741
-    [Linkedid] => 1617915621.741
-    [ChanVariable] => DIALERVAR=
-    [Admin] => No
-    [Muted] => No
-    [local_timestamp_received] => 1617915626.284
- */
-        $newparam = array();
-        $newparam['Event']             = 'MeetmeJoin';
-        $newparam['Channel']           = $params['Channel'];
-        $newparam['Uniqueid']          = $params['Uniqueid'];
-        $newparam['Meetme']            = $params['BridgeName'];
-        $newparam['Usernum']           = $params['BridgeNumChannels'];
-        $newparam['CallerIDNum']       = $params['CallerIDNum'];
-        $newparam['CallerIDName']      = $params['CallerIDName'];
-        $newparam['ConnectedLineNum']  = $params['CallerIDNum'];
-        $newparam['ConnectedLineName'] = $params['CallerIDName'];
-
-        $this->msg_MeetmeJoin('MeetmeJoin', $newparam, $sServer, $iPort);
-
-    }
-
-    function msg_MeetmeJoin($sEvent, $params, $sServer, $iPort)
-    {
-        $this->_dumpevent($sEvent, $params);
-
-/*
-    [Event] => MeetmeJoin
-    [Privilege] => call,all
-    [Channel] => SIP/1064-00000003
-    [Uniqueid] => 1378935337.4
-    [Meetme] => 8472
-    [Usernum] => 1
-    [CallerIDnum] => 1064
-    [CallerIDname] => Alex
-    [ConnectedLineNum] => <unknown>
-    [ConnectedLineName] => <unknown>
-    [local_timestamp_received] => 1378935342.3985
- */    	
-        if (isset($this->_internalState['conferences'][$params['Meetme']])) {
-            $caller = array(
-                'Channel'   =>  $params['Channel'],
-                'CallerIDNum'   =>  $params['CallerIDNum'],
-                'CallerIDName'  =>  $params['CallerIDName'],
-                'ConfSince' =>  time(),
-            );
-            $this->_internalState['conferences'][$params['Meetme']]['callers'][$params['Channel']] = $caller;
-            $this->_bModified = TRUE;
-        }
-    }
-    
-    function msg_MeetmeLeave($sEvent, $params, $sServer, $iPort)
-    {
-        $this->_dumpevent($sEvent, $params);
-
-/*
-    [Event] => MeetmeLeave
-    [Privilege] => call,all
-    [Channel] => SIP/1064-00000003
-    [Uniqueid] => 1378935337.4
-    [Meetme] => 8472
-    [Usernum] => 1
-    [CallerIDNum] => 1064
-    [CallerIDName] => Alex
-    [ConnectedLineNum] => <unknown>
-    [ConnectedLineName] => <unknown>
-    [Duration] => 22
-    [local_timestamp_received] => 1378935360.6809
- */    	
-        if (isset($this->_internalState['conferences'][$params['Meetme']])) {
-            $realchan = $this->_realchan($params['Channel']);
-            if (isset($this->_internalState['conferences'][$params['Meetme']]['callers'][$realchan])) {
-                unset($this->_internalState['conferences'][$params['Meetme']]['callers'][$realchan]);
-                $this->_bModified = TRUE;
-            }
-        }
-    }
-    
-    /* Los siguientes eventos están aquí sólo para ser ignorados */
     function msg_Default($sEvent, $params, $sServer, $iPort)
     {
         $this->_dumpevent($sEvent, $params);
+    }
 
+    private function _debuglog($s)
+    {
+        if ($this->_debug) error_log('paloControlPanelStatus: '.$s);
     }
 
     private function _dumpevent($sEvent, $params)
     {
         if ($this->_debug) {
-            $s = date('Y-m-d H:i:s').': DEBUG: '.__METHOD__.
-                "\nretraso => ".(microtime(TRUE) - $params['local_timestamp_received']).
-                "\n$sEvent: => ".print_r($params, TRUE)
-                ;
-            file_put_contents('/tmp/debug-control_panel-events.txt', $s, FILE_APPEND);
+            $retraso = isset($params['local_timestamp_received'])
+                ? microtime(TRUE) - $params['local_timestamp_received'] : 0;
+            $this->_debuglog("retraso => $retraso $sEvent: ".print_r($params, TRUE));
         }
     }
-/*
-    function msg_Dial($sEvent, $params, $sServer, $iPort) {$this->_minevent($sEvent);}
-    function msg_RTCPSent($sEvent, $params, $sServer, $iPort) {$this->_minevent($sEvent);}
-    function msg_RTCPReceived($sEvent, $params, $sServer, $iPort) {$this->_minevent($sEvent);}
-    function msg_VarSet($sEvent, $params, $sServer, $iPort) {$this->_minevent($sEvent);}
-    function msg_JitterBufStats($sEvent, $params, $sServer, $iPort) {$this->_minevent($sEvent);}
-    function msg_Registry($sEvent, $params, $sServer, $iPort) {$this->_minevent($sEvent);}
-    function msg_Cdr($sEvent, $params, $sServer, $iPort) {$this->_minevent($sEvent);}
-    function msg_ExtensionStatus($sEvent, $params, $sServer, $iPort) {$this->_minevent($sEvent);}
-    function msg_ChannelUpdate($sEvent, $params, $sServer, $iPort) {$this->_minevent($sEvent);}
-    function msg_MusicOnHold($sEvent, $params, $sServer, $iPort) {$this->_minevent($sEvent);}
-    function msg_HangupRequest($sEvent, $params, $sServer, $iPort) {$this->_minevent($sEvent);}
-    function msg_SoftHangupRequest($sEvent, $params, $sServer, $iPort) {$this->_minevent($sEvent);}
-    function msg_DTMF($sEvent, $params, $sServer, $iPort) {$this->_minevent($sEvent);}
-    function msg_NewAccountCode($sEvent, $params, $sServer, $iPort) {$this->_minevent($sEvent);}
-    function msg_Hold($sEvent, $params, $sServer, $iPort) {$this->_minevent($sEvent);}
-    
-    private function _minevent($sEvent)
-    {
-        $s = date('Y-m-d H:i:s')." $sEvent\n";
-        file_put_contents('/tmp/debug-control_panel-events.txt', $s, FILE_APPEND);
-    }
-*/
+
     function shutdown()
     {
-    	$this->_ami->disconnect();
-        $this->_db->disconnect();
-        $this->_dbConfig->disconnect();
+        if (!is_null($this->_ami)) $this->_ami->disconnect();
+        if (!is_null($this->_db)) $this->_db->disconnect();
+        if (!is_null($this->_dbConfig)) $this->_dbConfig->disconnect();
     }
 }
-?>

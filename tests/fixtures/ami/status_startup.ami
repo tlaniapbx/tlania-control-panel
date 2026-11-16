@@ -1,0 +1,354 @@
+# Asterisk 24 replies, in order, to the actions paloControlPanelStatus sends at
+# startup: MailboxCount x3, Command "module show like chan_dahdi",
+# PJSIPShowContacts, IAXpeerlist, CoreShowChannels, QueueStatus,
+# ConfbridgeListRooms, ParkedCalls, ConfbridgeList 700. Each "#> Action"
+# section is sent only after the client sends that action.
+#> MailboxCount
+Response: Success
+ActionID: {ACTIONID}
+Message: Mailbox Message Count
+Mailbox: 100@default
+UrgMessages: 0
+NewMessages: 2
+OldMessages: 1
+
+#> MailboxCount
+Response: Success
+ActionID: {ACTIONID}
+Message: Mailbox Message Count
+Mailbox: 101@default
+UrgMessages: 0
+NewMessages: 0
+OldMessages: 0
+
+#> MailboxCount
+Response: Success
+ActionID: {ACTIONID}
+Message: Mailbox Message Count
+Mailbox: 102@default
+UrgMessages: 0
+NewMessages: 0
+OldMessages: 0
+
+#> Command
+Response: Success
+Message: Command output follows
+Output: Module                         Description                              Use Count  Status      Support Level
+Output: 0 modules loaded
+
+#> PJSIPShowContacts
+Response: Success
+ActionID: {ACTIONID}
+EventList: start
+Message: A listing of Contacts follows, presented as ContactList events
+
+Event: ContactList
+ActionID: {ACTIONID}
+ObjectType: contact
+ObjectName: 100;@4f1c2a7e9b0d3c5a
+ViaAddr: 192.168.1.50
+ViaPort: 5062
+QualifyTimeout: 3.000000
+CallId: 6b1f0a0c-55f3@192.168.1.50
+RegServer: pbx
+PruneOnBoot: no
+Path: 
+Endpoint: 100
+AuthenticateQualify: no
+Uri: sip:100@192.168.1.50:5062;ob
+QualifyFrequency: 60
+UserAgent: Zoiper rv2.10
+ExpirationTime: 1795000000
+OutboundProxy: 
+Status: Reachable
+RoundtripUsec: 1532
+Qualify2xxOnly: false
+
+Event: ContactList
+ActionID: {ACTIONID}
+ObjectType: contact
+ObjectName: 101;@0a9e8d7c6b5a4f3e
+ViaAddr: 10.0.0.9
+ViaPort: 5060
+QualifyTimeout: 3.000000
+CallId: aa01@10.0.0.9
+RegServer: pbx
+PruneOnBoot: no
+Path: 
+Endpoint: 101
+AuthenticateQualify: no
+Uri: sip:101@10.0.0.9:5060
+QualifyFrequency: 60
+UserAgent: Yealink SIP-T46U
+ExpirationTime: 1795000000
+OutboundProxy: 
+Status: Unreachable
+RoundtripUsec: N/A
+Qualify2xxOnly: false
+
+Event: ContactList
+ActionID: {ACTIONID}
+ObjectType: contact
+ObjectName: 101;@77e1b2c3d4e5f601
+ViaAddr: 2001:db8::101
+ViaPort: 5060
+QualifyTimeout: 3.000000
+CallId: bb02@2001:db8::101
+RegServer: pbx
+PruneOnBoot: no
+Path: 
+Endpoint: 101
+AuthenticateQualify: no
+Uri: sip:101@[2001:db8::101]:5060;transport=udp
+QualifyFrequency: 60
+UserAgent: Linphone 5.2
+ExpirationTime: 1795000000
+OutboundProxy: 
+Status: Reachable
+RoundtripUsec: 2210
+Qualify2xxOnly: false
+
+Event: ContactList
+ActionID: {ACTIONID}
+ObjectType: contact
+ObjectName: trunk1;@static
+ViaAddr: 
+ViaPort: 0
+QualifyTimeout: 3.000000
+CallId: 
+RegServer: 
+PruneOnBoot: no
+Path: 
+Endpoint: trunk1
+AuthenticateQualify: no
+Uri: sip:sip.provider.example:5060
+QualifyFrequency: 0
+UserAgent: 
+ExpirationTime: 0
+OutboundProxy: 
+Status: NonQualified
+RoundtripUsec: N/A
+Qualify2xxOnly: false
+
+Event: ContactListComplete
+ActionID: {ACTIONID}
+EventList: Complete
+ListItems: 4
+
+#> IAXpeerlist
+Response: Success
+ActionID: {ACTIONID}
+EventList: start
+Message: Peer status list will follow
+
+Event: PeerlistComplete
+ActionID: {ACTIONID}
+EventList: Complete
+ListItems: 0
+
+#> CoreShowChannels
+Response: Success
+ActionID: {ACTIONID}
+EventList: start
+Message: Channels will follow
+
+Event: CoreShowChannel
+ActionID: {ACTIONID}
+Channel: PJSIP/100-00000001
+ChannelState: 6
+ChannelStateDesc: Up
+CallerIDNum: 100
+CallerIDName: Alice
+ConnectedLineNum: 5551234
+ConnectedLineName: <unknown>
+Language: en
+AccountCode: 
+Context: macro-dialout-trunk
+Exten: s
+Priority: 21
+Uniqueid: 1795000100.1
+Linkedid: 1795000100.1
+BridgeId: 9a4b2c1d-0e3f-4a5b-8c7d-6e5f4a3b2c1d
+Application: Dial
+ApplicationData: PJSIP/5551234@trunk1,300,TU(macro-confirm)
+Duration: 00:01:05
+
+Event: CoreShowChannel
+ActionID: {ACTIONID}
+Channel: PJSIP/trunk1-00000002
+ChannelState: 6
+ChannelStateDesc: Up
+CallerIDNum: 5551234
+CallerIDName: <unknown>
+ConnectedLineNum: 100
+ConnectedLineName: Alice
+Language: en
+AccountCode: 
+Context: from-trunk
+Exten: 5551234
+Priority: 1
+Uniqueid: 1795000100.2
+Linkedid: 1795000100.1
+BridgeId: 9a4b2c1d-0e3f-4a5b-8c7d-6e5f4a3b2c1d
+Application: AppDial
+ApplicationData: (Outgoing Line)
+Duration: 00:01:04
+
+Event: CoreShowChannel
+ActionID: {ACTIONID}
+Channel: PJSIP/102-00000003
+ChannelState: 6
+ChannelStateDesc: Up
+CallerIDNum: 102
+CallerIDName: Carol
+ConnectedLineNum: <unknown>
+ConnectedLineName: <unknown>
+Language: en
+AccountCode: 
+Context: ext-meetme
+Exten: STARTMEETME
+Priority: 9
+Uniqueid: 1795000150.3
+Linkedid: 1795000150.3
+BridgeId: 0c1d2e3f-4a5b-6c7d-8e9f-a0b1c2d3e4f5
+Application: ConfBridge
+ApplicationData: 700,,,
+Duration: 00:00:20
+
+Event: CoreShowChannelsComplete
+ActionID: {ACTIONID}
+EventList: Complete
+ListItems: 3
+
+#> QueueStatus
+Response: Success
+ActionID: {ACTIONID}
+EventList: start
+Message: Queue status will follow
+
+Event: QueueParams
+ActionID: {ACTIONID}
+Queue: 8000
+Max: 0
+Strategy: ringall
+Calls: 0
+Holdtime: 0
+TalkTime: 0
+Completed: 0
+Abandoned: 0
+ServiceLevel: 60
+ServicelevelPerf: 0.0
+ServicelevelPerf2: 0.0
+Weight: 0
+
+Event: QueueMember
+ActionID: {ACTIONID}
+Queue: 8000
+Name: Bob
+StateInterface: PJSIP/101
+Membership: static
+Penalty: 0
+CallsTaken: 0
+LastCall: 0
+LastPause: 0
+LoginTime: 1795000000
+InCall: 0
+Status: 1
+Paused: 0
+PausedReason: 
+Wrapuptime: 0
+MemberName: Bob
+Interface: PJSIP/101
+
+Event: QueueMember
+ActionID: {ACTIONID}
+Queue: 8000
+Name: Agent/9000
+StateInterface: Agent/9000
+Membership: static
+Penalty: 0
+CallsTaken: 0
+LastCall: 0
+LastPause: 0
+LoginTime: 0
+InCall: 0
+Status: 5
+Paused: 0
+PausedReason: 
+Wrapuptime: 0
+MemberName: Agent/9000
+Interface: Agent/9000
+
+Event: QueueStatusComplete
+ActionID: {ACTIONID}
+EventList: Complete
+ListItems: 3
+
+#> ConfbridgeListRooms
+Response: Success
+ActionID: {ACTIONID}
+EventList: start
+Message: Confbridge conferences will follow
+
+Event: ConfbridgeListRooms
+ActionID: {ACTIONID}
+Conference: 700
+Parties: 1
+Marked: 0
+Locked: No
+Muted: No
+
+Event: ConfbridgeListRoomsComplete
+ActionID: {ACTIONID}
+EventList: Complete
+ListItems: 1
+
+#> ParkedCalls
+Response: Success
+ActionID: {ACTIONID}
+EventList: start
+Message: Parked calls will follow
+
+Event: ParkedCallsComplete
+ActionID: {ACTIONID}
+EventList: Complete
+ListItems: 0
+Total: 0
+
+#> ConfbridgeList
+Response: Success
+ActionID: {ACTIONID}
+EventList: start
+Message: Confbridge user list will follow
+
+Event: ConfbridgeList
+ActionID: {ACTIONID}
+Conference: 700
+Admin: No
+MarkedUser: No
+WaitMarked: No
+EndMarked: No
+Waiting: No
+Muted: No
+Talking: No
+AnsweredTime: 20
+Channel: PJSIP/102-00000003
+ChannelState: 6
+ChannelStateDesc: Up
+CallerIDNum: 102
+CallerIDName: Carol
+ConnectedLineNum: <unknown>
+ConnectedLineName: <unknown>
+Language: en
+AccountCode: 
+Context: ext-meetme
+Exten: STARTMEETME
+Priority: 9
+Uniqueid: 1795000150.3
+Linkedid: 1795000150.3
+
+Event: ConfbridgeListComplete
+ActionID: {ACTIONID}
+EventList: Complete
+ListItems: 1
+

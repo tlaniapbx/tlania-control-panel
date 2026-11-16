@@ -1,0 +1,27 @@
+# 101 leaves conference room 700
+Event: ConfbridgeLeave
+Privilege: call,all
+Conference: 700
+BridgeUniqueid: 0c1d2e3f-4a5b-6c7d-8e9f-a0b1c2d3e4f5
+BridgeType: base
+BridgeTechnology: softmix
+BridgeCreator: ConfBridge
+BridgeName: 700
+BridgeNumChannels: 1
+BridgeVideoSourceMode: none
+Channel: PJSIP/101-00000009
+ChannelState: 6
+ChannelStateDesc: Up
+CallerIDNum: 101
+CallerIDName: Bob
+ConnectedLineNum: <unknown>
+ConnectedLineName: <unknown>
+Language: en
+AccountCode: 
+Context: ext-meetme
+Exten: STARTMEETME
+Priority: 1
+Uniqueid: 1795000400.9
+Linkedid: 1795000400.9
+Admin: No
+

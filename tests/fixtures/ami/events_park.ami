@@ -1,0 +1,23 @@
+# The trunk call is parked in space 71
+Event: ParkedCall
+Privilege: call,all
+ParkeeChannel: PJSIP/trunk1-00000002
+ParkeeChannelState: 6
+ParkeeChannelStateDesc: Up
+ParkeeCallerIDNum: 5551234
+ParkeeCallerIDName: <unknown>
+ParkeeConnectedLineNum: <unknown>
+ParkeeConnectedLineName: <unknown>
+ParkeeLanguage: en
+ParkeeAccountCode: 
+ParkeeContext: from-trunk
+ParkeeExten: 5551234
+ParkeePriority: 1
+ParkeeUniqueid: 1795000100.2
+ParkeeLinkedid: 1795000100.2
+ParkerDialString: PJSIP/100
+Parkinglot: default
+ParkingSpace: 71
+ParkingTimeout: 45
+ParkingDuration: 0
+
