@@ -402,5 +402,10 @@ section('checkAreas', function () use ($scratch) {
         json_encode($row));
 });
 
+// live run: paloACL::__construct(&$pDB) with a temporary logged a notice on
+// every privilege-checked POST
+check('index.php passes paloACL a DB variable, not a temporary',
+    !preg_match('/new\s+paloACL\s*\(\s*new\b/', file_get_contents(dirname(__DIR__).'/control_panel/index.php')));
+
 echo ($failures == 0) ? "ALL PASS\n" : "$failures FAILED\n";
 exit($failures == 0 ? 0 : 1);

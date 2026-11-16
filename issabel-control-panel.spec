@@ -3,19 +3,19 @@
 Summary: Issabel Operator Panel (real-time PBX control panel)
 Name: issabel-control-panel
 Version: 5.0.0
-Release: 2
+Release: 3
 License: GPL
 Group:   Applications/System
 Source0: %{name}-%{version}.tar.gz
 BuildArch: noarch
 # %%post: issabel-menumerge; setup/installer.php runs as asterisk through
 # runuser/setsid (util-linux) with php-cli + PDO SQLite
-Requires(post): issabel-framework >= 5.0.0-7
+Requires(post): issabel-framework >= 5.0.0-8
 Requires(post): util-linux
 Requires(post): php-cli
 Requires(post): php-pdo
-Requires(preun): issabel-framework >= 5.0.0-7
-Requires: issabel-framework >= 5.0.0-7
+Requires(preun): issabel-framework >= 5.0.0-8
+Requires: issabel-framework >= 5.0.0-8
 # control_panel_design database (setup/db) and the PBX menu (pbxconfig)
 Requires: issabel-pbx >= 5.0.0-6
 # /var/www/html/libs/paloSantoTrunk.class.php
@@ -74,6 +74,10 @@ fi
 /usr/share/issabel/module_installer/%{name}-%{version}-%{release}
 
 %changelog
+* Mon Nov 16 2026 Issabel modernization <noreply@issabel.invalid> - 5.0.0-3
+- Requires issabel-framework 5.0.0-8 (php-fpm flushes the SSE stream live);
+  no notice from passing a temporary to paloACL.
+
 * Mon Nov 16 2026 Issabel modernization <noreply@issabel.invalid> - 5.0.0-2
 - Queue members on load (QueueStatus sends Name/Location); panel
   descriptions without braces (Handlebars templates); HEAD no longer runs

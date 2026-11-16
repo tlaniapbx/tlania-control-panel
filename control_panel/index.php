@@ -159,7 +159,9 @@ function controlPanelHasPrivilege($module_name, $privilege)
     $user = (isset($_SESSION['issabel_user']) && is_string($_SESSION['issabel_user']))
         ? $_SESSION['issabel_user'] : '';
     if ($user === '') return FALSE;
-    $pACL = new paloACL(new paloDB($arrConf['issabel_dsn']['acl']));
+    // paloACL::__construct takes the DB by reference: pass a variable
+    $pDBACL = new paloDB($arrConf['issabel_dsn']['acl']);
+    $pACL = new paloACL($pDBACL);
     return (bool)$pACL->hasModulePrivilege($user, $module_name, $privilege);
 }
 
