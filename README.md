@@ -6,15 +6,55 @@
  |___|___/___/\__,_|_.__/ \___|_|
 ```
 
-Issabel is an open source distribution and GUI for Unified Communications systems forked from Elastix&copy;
+Issabel es una distribución y una interfaz gráfica de código abierto para sistemas de comunicaciones unificadas, derivada de Elastix&copy;.
 
-It uses the [Asterisk©](http://www.asterisk.org/ "Asterisk Home Page") open source PBX software as its core.
+Usa como núcleo el software de PBX de código abierto [Asterisk©](http://www.asterisk.org/ "Página de Asterisk").
 
 Panel operador
 ----
 
-Control panel module for Issabel.
+Módulo **Operator Panel** (`control_panel`, menú PBX): muestra en tiempo real extensiones,
+colas, troncales, conferencias y llamadas estacionadas, y permite originar llamadas
+arrastrando una extensión sobre otra, colgar (doble clic sobre el teléfono, con
+confirmación), enviar al buzón de voz y reiniciar las estadísticas de una cola.
 
+Versión mantenida por la comunidad de Issabel (gracias a Julio Pacheco y a la comunidad de
+Issabel en Telegram, https://t.me/IssabelPBXip).
+
+Modernización (rama `modernization`)
+----
+
+Este fork porta el módulo a **AlmaLinux 10 + PHP 8.5 (Remi) + MariaDB 11.8 + Asterisk 24**,
+junto con los forks `framework`, `firstboot`, `config_helpers`, `issabelPBX`, `pbx`, `system`
+y `my_extension`. Upstream retiró el panel de `issabel-pbx`; aquí vuelve como paquete propio.
+
+- **Empaquetado:** RPM propio `issabel-control-panel` (`issabel-control-panel.spec`); ya no se
+  copia la carpeta a mano ni se editan `acl.db`/`menu.db` con `sqlite3`. El `%post` registra el
+  menú (`menu.xml`, bajo PBX) y corre `setup/installer.php` como el usuario `asterisk`, que da al
+  grupo Operator acceso al panel y sus privilegios. La base `control_panel_design` la sigue
+  instalando `issabel-pbx`. Requiere `issabel-framework >= 5.0.0-7`, `issabel-pbx`,
+  `issabel-reports` (`paloSantoTrunk`) e `issabelPBX` (`phpagi-asmanager`).
+- **Seguridad:** se eliminaron `libs/utilities.php` (ejecutaba `asterisk -rx` con datos del
+  pedido, sin autenticación) y `libs/config.php`. El reinicio de estadísticas de cola pasa por
+  `index.php?action=resetQueueStats` (AMI `QueueReset`, nombre de cola validado) y los datos de
+  colas por `index.php?action=queueStats`, ambos detrás de la sesión. Toda acción POST exige el
+  token CSRF de la sesión (campo `control_panel_csrf` o cabecera `X-CSRF-Token`); GET solo lee.
+  Los nombres de miembros de cola y de paneles se muestran escapados.
+- **Permisos por acción:** privilegios del módulo `callcontrol` (originar, colgar, buzón de voz,
+  reiniciar colas) y `editlayout` (renombrar y redimensionar paneles, mover extensiones),
+  asignables por grupo en Permisos de grupo; administrador y Operator los tienen por omisión.
+- **PHP 8.5 y Asterisk 24:** el módulo corre sin avisos con `E_ALL`, usa `paloDB` (PDO) en lugar
+  de una ruta SQLite fija, y la vista en tiempo real se adapta a los eventos de Asterisk 24
+  (PJSIP, puentes, estacionamiento, ConfBridge).
+
+Las bibliotecas de interfaz (jQuery 1.8.3, Ember 1.5.1, Handlebars 1.3) siguen incluidas en el
+módulo; su actualización queda pendiente porque implica reescribir la interfaz.
+
+**Instalación:** `dnf install issabel-control-panel` (o el RPM construido desde este
+repositorio con `rpmbuild`).
+
+**Pruebas:** `bash tests/packaging_test.sh`, `php tests/web_actions_test.php` y
+`php tests/web_installer_test.php` (más las pruebas `tests/ami_*` y `tests/sse_*`).
 
 License
 ----
@@ -33,33 +73,4 @@ GPLv2 or Later
 
 >You should have received a copy of the GNU General Public License
 >along with this program; if not, write to the Free Software
->Foundation, Inc., 51 Franklin Street, Fifth Floor, Bosto
-
-
-
- Panel-Issabel5
-==========
-
-Panel Operador opensource para Issabel 5 
-
-Esta version de Panel operador fue actualizada para trabajar en Issabel 5, queda bajo su responsabilidad el uso de este producto.
-
-#### Version actualizada por la comunidad de Issabel, cualquier duda o problema escribir a https://t.me/IssabelPBXip:
-Gracias a la colaboracion de Julio pacheco, y comunidad de Issabel en telegram
-
-#### Instalacion
-Paso 1-  Subir carpeta "control_panel"  en la ruta /var/www/html/modules y asignar permisos usuario asterisk
-
-Paso 2- asignar en sqlite menu y permisos 
-
-sqlite3 /var/www/db/acl.db
-INSERT INTO acl_resource (name, description) VALUES ('control_panel', 'Issabel Panel');
-
-salir con contrl +  D
-
-sqlite3 /var/www/db/menu.db
-INSERT INTO menu (id, IdParent, Link, Name, Type, order_no) VALUES ('control_panel', 'pbxconfig', '', 'Issabel Panel', 'module', 8);
-
-salir con contrl +  D
-
-Paso 3- en Sistema , ir a permisos de grupo "administrador" ingresar a "pbxconfig" y asignar permisos para "control_panel"
+>Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.

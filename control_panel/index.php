@@ -24,15 +24,16 @@
   $Id: index.php,v 1.1 2007/01/09 23:49:36 alex Exp $
 */
 
-require_once "libs/paloSantoJSON.class.php";
+/* Session key of the CSRF token; also the POST field that carries it. */
+if (!defined('CONTROL_PANEL_CSRF_KEY')) define('CONTROL_PANEL_CSRF_KEY', 'control_panel_csrf');
+
+/* Areas the front-end expects in the area table (Area4..Area9 are not in the
+ * control_panel_design schema shipped by issabel-pbx). */
+if (!defined('CONTROL_PANEL_MAX_AREA')) define('CONTROL_PANEL_MAX_AREA', 9);
 
 function _moduleContent(&$smarty, $module_name)
 {
     require_once "modules/$module_name/configs/default.conf.php";
-    require_once "modules/$module_name/libs/paloInterfaceSSE.class.php";
-    require_once "modules/$module_name/libs/paloServerSentEvents.class.php";
-    require_once "modules/$module_name/libs/paloControlPanelUtils.class.php";
-
 
     load_language_module($module_name);
 
@@ -40,61 +41,209 @@ function _moduleContent(&$smarty, $module_name)
     global $arrConfModule;
     $arrConf = array_merge($arrConf,$arrConfModule);
 
-
-
     //folder path for custom templates
     $base_dir = dirname($_SERVER['SCRIPT_FILENAME']);
     $templates_dir = (isset($arrConf['templates_dir']))?$arrConf['templates_dir']:'themes';
     $local_templates_dir = "$base_dir/modules/$module_name/".$templates_dir.'/'.$arrConf['theme'];
 
-    checkAreas();
-
     // Valores estáticos comunes a todas las operaciones
     $smarty->assign('module_name', $module_name);
 
-    $h = 'handleHTML_mainReport';
-    if (isset($_REQUEST['action'])) {
-        $h = NULL;
-        
-        if (is_null($h) && function_exists('handleJSON_'.$_REQUEST['action']))
-            $h = 'handleJSON_'.$_REQUEST['action'];
-        if (is_null($h))
-            $h = 'handleJSON_unimplemented';
-    }        
-    return call_user_func($h, $smarty, $module_name, $local_templates_dir);
+    $method = isset($_SERVER['REQUEST_METHOD']) ? strtoupper($_SERVER['REQUEST_METHOD']) : 'GET';
+    $action = controlPanelRequestAction($method);
+    if (is_null($action))
+        return handleHTML_mainReport($smarty, $module_name, $local_templates_dir);
+
+    // Method, CSRF token and module privilege are checked before any handler
+    // (and any AMI or database library) runs.
+    $denied = controlPanelCheckRequest($action, $method,
+        controlPanelCsrfFromRequest(),
+        function ($privilege) use ($module_name) {
+            return controlPanelHasPrivilege($module_name, $privilege);
+        });
+    if (!is_null($denied)) {
+        http_response_code($denied[0]);
+        if ($denied[0] == 405) header('Allow: '.controlPanelActions()[$action]['method']);
+        return controlPanelJSON(array('status' => 'error', 'message' => $denied[1]));
+    }
+    return call_user_func('handleJSON_'.$action, $smarty, $module_name, $local_templates_dir);
 }
 
-function handleJSON_unimplemented($smarty, $module_name, $local_templates_dir)
+/**
+ * Actions of this module. GET actions only read; every POST action requires
+ * the CSRF token and, when listed, the module privilege (menu.xml).
+ */
+function controlPanelActions()
 {
-    $json = new Services_JSON();
-    Header('Content-Type: application/json');
-    return $json->encode(array(
+    return array(
+        'pbxStatus'             =>  array('method' => 'GET',  'privilege' => NULL),
+        'queueStats'            =>  array('method' => 'GET',  'privilege' => NULL),
+        'pbxStatusShutdown'     =>  array('method' => 'POST', 'privilege' => NULL),
+        'updateExtensionPanel'  =>  array('method' => 'POST', 'privilege' => 'editlayout'),
+        'updatePanelDesc'       =>  array('method' => 'POST', 'privilege' => 'editlayout'),
+        'updatePanelSize'       =>  array('method' => 'POST', 'privilege' => 'editlayout'),
+        'callExtension'         =>  array('method' => 'POST', 'privilege' => 'callcontrol'),
+        'hangupExtension'       =>  array('method' => 'POST', 'privilege' => 'callcontrol'),
+        'voicemailExtension'    =>  array('method' => 'POST', 'privilege' => 'callcontrol'),
+        'resetQueueStats'       =>  array('method' => 'POST', 'privilege' => 'callcontrol'),
+    );
+}
+
+/* Requested action: from the POST body on POST, from the query string otherwise. */
+function controlPanelRequestAction($method)
+{
+    $src = ($method == 'POST') ? $_POST : $_GET;
+    if (!isset($src['action']) || !is_string($src['action']) || $src['action'] === '')
+        return NULL;
+    return $src['action'];
+}
+
+/**
+ * Checks an action request.
+ *
+ * @param string    $action         requested action
+ * @param string    $method         HTTP method (upper case)
+ * @param mixed     $csrfToken      token sent by the client, or NULL
+ * @param callable  $hasPrivilege   function (string $privilege): bool
+ *
+ * @return array|null   NULL when allowed, else array(HTTP status, message)
+ */
+function controlPanelCheckRequest($action, $method, $csrfToken, $hasPrivilege)
+{
+    $actions = controlPanelActions();
+    if (!is_string($action) || !isset($actions[$action]))
+        return array(400, _tr('Unimplemented method'));
+    $rule = $actions[$action];
+    if ($method !== $rule['method'] && !($rule['method'] == 'GET' && $method == 'HEAD'))
+        return array(405, _tr('Method not allowed'));
+    if ($rule['method'] == 'POST' && !controlPanelCsrfValid($csrfToken))
+        return array(403, _tr('Invalid or missing security token, reload the page'));
+    if (!is_null($rule['privilege']) && !call_user_func($hasPrivilege, $rule['privilege']))
+        return array(403, _tr('You are not authorized to perform this action'));
+    return NULL;
+}
+
+/* Per-session token that every POST action must send back. */
+function controlPanelCsrfToken()
+{
+    if (!isset($_SESSION[CONTROL_PANEL_CSRF_KEY]) || !is_string($_SESSION[CONTROL_PANEL_CSRF_KEY])
+        || strlen($_SESSION[CONTROL_PANEL_CSRF_KEY]) < 32) {
+        $_SESSION[CONTROL_PANEL_CSRF_KEY] = bin2hex(random_bytes(32));
+    }
+    return $_SESSION[CONTROL_PANEL_CSRF_KEY];
+}
+
+function controlPanelCsrfValid($token)
+{
+    return is_string($token) && $token !== ''
+        && isset($_SESSION[CONTROL_PANEL_CSRF_KEY]) && is_string($_SESSION[CONTROL_PANEL_CSRF_KEY])
+        && $_SESSION[CONTROL_PANEL_CSRF_KEY] !== ''
+        && hash_equals($_SESSION[CONTROL_PANEL_CSRF_KEY], $token);
+}
+
+/* Token sent by the request: POST field control_panel_csrf or header X-CSRF-Token. */
+function controlPanelCsrfFromRequest()
+{
+    if (isset($_POST[CONTROL_PANEL_CSRF_KEY]) && is_string($_POST[CONTROL_PANEL_CSRF_KEY]))
+        return $_POST[CONTROL_PANEL_CSRF_KEY];
+    if (isset($_SERVER['HTTP_X_CSRF_TOKEN']) && is_string($_SERVER['HTTP_X_CSRF_TOKEN']))
+        return $_SERVER['HTTP_X_CSRF_TOKEN'];
+    return NULL;
+}
+
+/* Module privilege (menu.xml) of the logged-in user. */
+function controlPanelHasPrivilege($module_name, $privilege)
+{
+    global $arrConf;
+
+    $user = (isset($_SESSION['issabel_user']) && is_string($_SESSION['issabel_user']))
+        ? $_SESSION['issabel_user'] : '';
+    if ($user === '') return FALSE;
+    $pACL = new paloACL(new paloDB($arrConf['issabel_dsn']['acl']));
+    return (bool)$pACL->hasModulePrivilege($user, $module_name, $privilege);
+}
+
+/* Value of a POST parameter if it is a string matching $regexp, else NULL. */
+function controlPanelPostParam($name, $regexp)
+{
+    if (!isset($_POST[$name]) || !is_string($_POST[$name])) return NULL;
+    return (preg_match($regexp, $_POST[$name]) === 1) ? $_POST[$name] : NULL;
+}
+
+/* Queue name accepted by resetQueueStats. */
+function controlPanelValidQueue($queue)
+{
+    return is_string($queue) && preg_match('/^[A-Za-z0-9_-]{1,64}$/D', $queue) === 1;
+}
+
+/* Panel name: Extension, Area1, Queues... */
+function controlPanelValidPanel($panel)
+{
+    return is_string($panel) && preg_match('/^[A-Za-z0-9]{1,32}$/D', $panel) === 1;
+}
+
+/* Panel description: printable text, no markup-relevant control characters. */
+function controlPanelValidDescription($description)
+{
+    // 1-100 UTF-8 characters (invalid UTF-8 does not match with /u)
+    return is_string($description)
+        && preg_match('/^[^\x00-\x1F\x7F]{1,100}$/uD', $description) === 1;
+}
+
+/* JSON for a <script> block: no </script>, quotes or & can break out of it. */
+function controlPanelJSForScript($value)
+{
+    return json_encode($value,
+        JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT
+        | JSON_INVALID_UTF8_SUBSTITUTE);
+}
+
+function controlPanelJSON($respuesta)
+{
+    header('Content-Type: application/json');
+    return json_encode($respuesta, JSON_INVALID_UTF8_SUBSTITUTE);
+}
+
+function controlPanelResult($ok, $errMsg)
+{
+    return controlPanelJSON($ok
+        ? array('status' => 'success', 'message' => '(no message)')
+        : array('status' => 'error', 'message' => (string)$errMsg));
+}
+
+function controlPanelInvalidParameters()
+{
+    return controlPanelJSON(array(
         'status'    =>  'error',
-        'message'   =>  _tr('Unimplemented method'),
+        'message'   =>  _tr('Invalid or missing parameters'),
     ));
 }
 
-
-
+function controlPanelUtils($module_name)
+{
+    require_once "modules/$module_name/libs/paloControlPanelUtils.class.php";
+    return new paloControlPanelUtils();
+}
 
 function handleHTML_mainReport($smarty, $module_name, $local_templates_dir)
 {
+    require_once "modules/$module_name/libs/paloInterfaceSSE.class.php";
+    require_once "modules/$module_name/libs/paloServerSentEvents.class.php";
 
-    //obtenemos la extension actual del usuario activo
     global $arrConf;
 
+    checkAreas($arrConf['dsn_conn_database']);
 
     // Inicialización del estado del módulo
     paloServerSentEvents::generarEstadoHash($module_name, array());
-    $pUtils = new paloControlPanelUtils();
+    $pUtils = controlPanelUtils($module_name);
     $areaProp = $pUtils->loadAreaProperties();
+    if (!is_array($areaProp)) $areaProp = array();
     foreach (array_keys($areaProp) as $k)
         $areaProp[$k]['description'] = _tr($areaProp[$k]['description']);
-    
+
     // Ember.js requiere jQuery 1.7.2 o superior.
     modificarReferenciasLibreriasJS($smarty, $module_name);
-
-    $json = new Services_JSON();
 
     $smarty->assign(array(
         'title'                     =>  _tr('Control Panel'),
@@ -109,28 +258,32 @@ function handleHTML_mainReport($smarty, $module_name, $local_templates_dir)
         'LBL_QUEUE_NO_CALLERS'      =>  _tr('No Callers'),
         'LBL_CONF_PARTICIPANTS'     =>  _tr('Participant(s)'),
         'LBL_PARKED'                =>  _tr('Parked'),
-        'ARRLANG_MAIN'              =>  $json->encode(array(
+        'ARRLANG_MAIN'              =>  controlPanelJSForScript(array(
             'LBL_HIDE_ALL'      =>  _tr('Hide All'),
             'LBL_SHOW_ALL'      =>  _tr('Show All'),
+            'LBL_CONFIRM_HANGUP'=>  _tr('Hang up the active call of this extension?'),
+            'LBL_CONFIRM_RESET' =>  _tr('Reset the statistics of this queue?'),
         )),
-        'VAR_INIT'                  =>  $json->encode(array(
-            'ESTADO_CLIENTE_HASH'   =>  $_SESSION[$module_name]['estadoClienteHash'],
+        'VAR_INIT'                  =>  controlPanelJSForScript(array(
+            'ESTADO_CLIENTE_HASH'   =>  isset($_SESSION[$module_name]['estadoClienteHash'])
+                                        ? $_SESSION[$module_name]['estadoClienteHash'] : NULL,
             'ESTADO_PANELES'        =>  $areaProp,
             'TIMESTAMP_START'       =>  time(),
-	   
-
+            'CSRF_TOKEN'            =>  controlPanelCsrfToken(),
         )),
     ));
+    // Panel descriptions are user-editable: escape them for the HTML template.
     foreach ($areaProp as $k => $tupla) {
-    	$smarty->assign('AREA_DESCR_'.strtoupper($k), $tupla['description']);
+        $smarty->assign('AREA_DESCR_'.strtoupper($k),
+            htmlspecialchars((string)$tupla['description'], ENT_QUOTES, 'UTF-8'));
     }
-    $c = $smarty->fetch($local_templates_dir.'/panel.tpl');
-    
-    return $c;
+    return $smarty->fetch($local_templates_dir.'/panel.tpl');
 }
 
 function handleJSON_pbxStatus($smarty, $module_name, $local_templates_dir)
 {
+    require_once "modules/$module_name/libs/paloInterfaceSSE.class.php";
+    require_once "modules/$module_name/libs/paloServerSentEvents.class.php";
     require_once "modules/$module_name/libs/paloControlPanelStatus.class.php";
 
     $paloSSE = new paloServerSentEvents($module_name, 'paloControlPanelStatus');
@@ -140,167 +293,103 @@ function handleJSON_pbxStatus($smarty, $module_name, $local_templates_dir)
 
 function handleJSON_pbxStatusShutdown($smarty, $module_name, $local_templates_dir)
 {
-    $respuesta = array(
-        'status'    =>  'success',
-        'message'   =>  '(no message)',
-    );
-    
-	$_SESSION[$module_name]['finalizarEscucha'] = TRUE;
-    
-    $json = new Services_JSON();
-    Header('Content-Type: application/json');
-    return $json->encode($respuesta);
+    $_SESSION[$module_name]['finalizarEscucha'] = TRUE;
+    return controlPanelResult(TRUE, NULL);
 }
 
+/* Queue statistics (answered, abandoned, members) read through AMI QueueStatus. */
+function handleJSON_queueStats($smarty, $module_name, $local_templates_dir)
+{
+    $pUtils = controlPanelUtils($module_name);
+    if (!method_exists($pUtils, 'getQueueStats')) {
+        return controlPanelJSON(array(
+            'status'    =>  'error',
+            'message'   =>  _tr('Queue statistics are not available'),
+        ));
+    }
+    $queues = $pUtils->getQueueStats();
+    if (!is_array($queues))
+        return controlPanelResult(FALSE, $pUtils->errMsg);
+    return controlPanelJSON(array(
+        'status'    =>  'success',
+        'queues'    =>  array_values($queues),
+    ));
+}
 
+/* Reset the statistics of one queue (AMI QueueReset). */
+function handleJSON_resetQueueStats($smarty, $module_name, $local_templates_dir)
+{
+    $queue = isset($_POST['queue']) ? $_POST['queue'] : NULL;
+    if (!controlPanelValidQueue($queue)) return controlPanelInvalidParameters();
+    $pUtils = controlPanelUtils($module_name);
+    return controlPanelResult($pUtils->resetQueueStats($queue), $pUtils->errMsg);
+}
 
 function handleJSON_updateExtensionPanel($smarty, $module_name, $local_templates_dir)
 {
-    $respuesta = array(
-        'status'    =>  'success',
-        'message'   =>  '(no message)',
-    );
-    
-    if (!isset($_REQUEST['panel']) || !isset($_REQUEST['extension'])) {
-    	$respuesta['status'] = 'error';
-        $respuesta['message'] = _tr('Invalid or missing parameters');
-    } else {
-        $pUtils = new paloControlPanelUtils();
-        if (!$pUtils->updateExtensionPanel($_REQUEST['panel'], $_REQUEST['extension'])) {
-            $respuesta['status'] = 'error';
-            $respuesta['message'] = $pUtils->errMsg;
-        }
-    }
-    
-    $json = new Services_JSON();
-    Header('Content-Type: application/json');
-    return $json->encode($respuesta);
+    $panel = controlPanelPostParam('panel', '/^[A-Za-z0-9]{1,32}$/D');
+    $extension = controlPanelPostParam('extension', '/^[0-9*#]{1,40}$/D');
+    if (is_null($panel) || is_null($extension)) return controlPanelInvalidParameters();
+    $pUtils = controlPanelUtils($module_name);
+    return controlPanelResult($pUtils->updateExtensionPanel($panel, $extension), $pUtils->errMsg);
 }
 
 function handleJSON_updatePanelDesc($smarty, $module_name, $local_templates_dir)
 {
-    $respuesta = array(
-        'status'    =>  'success',
-        'message'   =>  '(no message)',
-    );
-
-    if (!isset($_REQUEST['panel']) || !isset($_REQUEST['description'])) {
-        $respuesta['status'] = 'error';
-        $respuesta['message'] = _tr('Invalid or missing parameters');
-    } else {
-        $pUtils = new paloControlPanelUtils();
-        if (!$pUtils->updatePanelDesc($_REQUEST['panel'], $_REQUEST['description'])) {
-            $respuesta['status'] = 'error';
-            $respuesta['message'] = $pUtils->errMsg;
-        }
-    }
-    
-    $json = new Services_JSON();
-    Header('Content-Type: application/json');
-    return $json->encode($respuesta);
+    $panel = isset($_POST['panel']) ? $_POST['panel'] : NULL;
+    $description = isset($_POST['description']) ? $_POST['description'] : NULL;
+    if (!controlPanelValidPanel($panel) || !controlPanelValidDescription($description))
+        return controlPanelInvalidParameters();
+    $pUtils = controlPanelUtils($module_name);
+    return controlPanelResult($pUtils->updatePanelDesc($panel, $description), $pUtils->errMsg);
 }
 
 function handleJSON_updatePanelSize($smarty, $module_name, $local_templates_dir)
 {
-    $respuesta = array(
-        'status'    =>  'success',
-        'message'   =>  '(no message)',
-    );
-
-    if (!isset($_REQUEST['panelgroup']) || !isset($_REQUEST['width'])) {
-        $respuesta['status'] = 'error';
-        $respuesta['message'] = _tr('Invalid or missing parameters');
-    } else {
-        $pUtils = new paloControlPanelUtils();
-        if (!$pUtils->updatePanelSize($_REQUEST['panelgroup'], $_REQUEST['width'])) {
-            $respuesta['status'] = 'error';
-            $respuesta['message'] = $pUtils->errMsg;
-        }
-    }
-    
-    $json = new Services_JSON();
-    Header('Content-Type: application/json');
-    return $json->encode($respuesta);
+    $panelgroup = controlPanelPostParam('panelgroup', '/^(left|right)$/D');
+    $width = controlPanelPostParam('width', '/^[0-9]{1,5}$/D');
+    if (is_null($panelgroup) || is_null($width) || (int)$width < 1) return controlPanelInvalidParameters();
+    $pUtils = controlPanelUtils($module_name);
+    return controlPanelResult($pUtils->updatePanelSize($panelgroup, (int)$width), $pUtils->errMsg);
 }
 
 function handleJSON_callExtension($smarty, $module_name, $local_templates_dir)
 {
-    $respuesta = array(
-        'status'    =>  'success',
-        'message'   =>  '(no message)',
-    );
-
-    if (!isset($_REQUEST['source']) || !isset($_REQUEST['target'])) {
-        $respuesta['status'] = 'error';
-        $respuesta['message'] = _tr('Invalid or missing parameters');
-    } else {
-        $pUtils = new paloControlPanelUtils();
-        if (!$pUtils->callExtension($_REQUEST['source'], $_REQUEST['target'])) {
-            $respuesta['status'] = 'error';
-            $respuesta['message'] = $pUtils->errMsg;
-        }
-    }
-    
-    $json = new Services_JSON();
-    Header('Content-Type: application/json');
-    return $json->encode($respuesta);
+    $source = controlPanelPostParam('source', '/^[0-9*#]{1,40}$/D');
+    $target = controlPanelPostParam('target', '/^[0-9*#]{1,40}$/D');
+    if (is_null($source) || is_null($target)) return controlPanelInvalidParameters();
+    $pUtils = controlPanelUtils($module_name);
+    return controlPanelResult($pUtils->callExtension($source, $target), $pUtils->errMsg);
 }
 
 function handleJSON_hangupExtension($smarty, $module_name, $local_templates_dir)
 {
-    $respuesta = array(
-        'status'    =>  'success',
-        'message'   =>  '(no message)',
-    );
-
-    if (!isset($_REQUEST['target'])) {
-        $respuesta['status'] = 'error';
-        $respuesta['message'] = _tr('Invalid or missing parameters');
-    } else {
-        $pUtils = new paloControlPanelUtils();
-        if (!$pUtils->hangupExtension($_REQUEST['target'])) {
-            $respuesta['status'] = 'error';
-            $respuesta['message'] = $pUtils->errMsg;
-        }
-    }
-    
-    $json = new Services_JSON();
-    Header('Content-Type: application/json');
-    return $json->encode($respuesta);
+    $target = controlPanelPostParam('target', '/^[0-9*#]{1,40}$/D');
+    if (is_null($target)) return controlPanelInvalidParameters();
+    $pUtils = controlPanelUtils($module_name);
+    return controlPanelResult($pUtils->hangupExtension($target), $pUtils->errMsg);
 }
 
 function handleJSON_voicemailExtension($smarty, $module_name, $local_templates_dir)
 {
-    $respuesta = array(
-        'status'    =>  'success',
-        'message'   =>  '(no message)',
-    );
-
-    if (!isset($_REQUEST['source'])) {
-        $respuesta['status'] = 'error';
-        $respuesta['message'] = _tr('Invalid or missing parameters');
-    } else {
-        $pUtils = new paloControlPanelUtils();
-        if (!$pUtils->callExtensionVoicemail($_REQUEST['source'])) {
-            $respuesta['status'] = 'error';
-            $respuesta['message'] = $pUtils->errMsg;
-        }
-    }
-    
-    $json = new Services_JSON();
-    Header('Content-Type: application/json');
-    return $json->encode($respuesta);
+    $source = controlPanelPostParam('source', '/^[0-9*#]{1,40}$/D');
+    if (is_null($source)) return controlPanelInvalidParameters();
+    $pUtils = controlPanelUtils($module_name);
+    return controlPanelResult($pUtils->callExtensionVoicemail($source), $pUtils->errMsg);
 }
 
 function modificarReferenciasLibreriasJS($smarty, $module_name)
 {
-    $listaLibsJS_framework = explode("\n", $smarty->get_template_vars('HEADER_LIBS_JQUERY'));
-    $listaLibsJS_modulo = explode("\n", $smarty->get_template_vars('HEADER_MODULES'));
+    $sFramework = $smarty->get_template_vars('HEADER_LIBS_JQUERY');
+    $sModulo = $smarty->get_template_vars('HEADER_MODULES');
+    if (!is_string($sFramework) || !is_string($sModulo)) return;
+    $listaLibsJS_framework = explode("\n", $sFramework);
+    $listaLibsJS_modulo = explode("\n", $sModulo);
 
     /* Se busca la referencia a jQuery (se asume que sólo hay una biblioteca que
-     * empieza con "jquery-") y se la quita. Las referencias a Ember.js y 
-     * Handlebars se reordenan para que Handlebars aparezca antes que Ember.js 
-     */ 
+     * empieza con "jquery-") y se la quita. Las referencias a Ember.js y
+     * Handlebars se reordenan para que Handlebars aparezca antes que Ember.js
+     */
     $sEmberRef = $sHandleBarsRef = $sjQueryRef = NULL;
     foreach (array_keys($listaLibsJS_modulo) as $k) {
         if (strpos($listaLibsJS_modulo[$k], 'themes/default/js/jquery-') !== FALSE) {
@@ -314,72 +403,47 @@ function modificarReferenciasLibreriasJS($smarty, $module_name)
             unset($listaLibsJS_modulo[$k]);
         }
     }
-    array_unshift($listaLibsJS_modulo, $sEmberRef);
-    array_unshift($listaLibsJS_modulo, $sHandleBarsRef);
-    
+    if (!is_null($sEmberRef)) array_unshift($listaLibsJS_modulo, $sEmberRef);
+    if (!is_null($sHandleBarsRef)) array_unshift($listaLibsJS_modulo, $sHandleBarsRef);
+
     $smarty->assign('HEADER_MODULES', implode("\n", $listaLibsJS_modulo));
 
     /* Se busca la referencia original al jQuery del framework, y se reemplaza
      * si es más vieja que el jQuery del módulo */
-    $sRegexp = '/jquery-(\d.+?)(\.min)?\.js/'; $regs = NULL;
-    preg_match($sRegexp, $sjQueryRef, $regs);
+    $sRegexp = '/jquery-(\d[\d.]*?)(\.min)?\.js/'; $regs = NULL;
+    if (is_null($sjQueryRef) || !preg_match($sRegexp, $sjQueryRef, $regs)) return;
     $sVersionModulo = $regs[1];
-    $sVersionFramework = NULL;
     foreach (array_keys($listaLibsJS_framework) as $k) {
         if (preg_match($sRegexp, $listaLibsJS_framework[$k], $regs)) {
-            $sVersionFramework = $regs[1];
-            
-            // Se asume que la versión sólo consiste de números y puntos
-            $verFramework = explode('.', $sVersionFramework);
-            $verModulo = explode('.', $sVersionModulo);
-            while (count($verFramework) < count($verModulo)) $verFramework[] = "0";
-            while (count($verFramework) > count($verModulo)) $verModulo[] = "0";
-            if ($verModulo > $verFramework) $listaLibsJS_framework[$k] = $sjQueryRef;
+            if (version_compare($sVersionModulo, $regs[1], '>'))
+                $listaLibsJS_framework[$k] = $sjQueryRef;
         }
     }
     $smarty->assign('HEADER_LIBS_JQUERY', implode("\n", $listaLibsJS_framework));
-
-
-    
 }
 
-function checkAreas() {
-    $db = new SQLite3('/var/www/db/control_panel_design.db');
-
-    // Contar cuántas áreas existen
-    $countQuery = "SELECT COUNT(*) as count FROM area WHERE name LIKE '%Area%'";
-    $result = $db->querySingle($countQuery);
-
-    if ($result !== FALSE) {
-        $existingAreasCount = $result;
-        $response['existingAreasCount'] = $existingAreasCount;
-    } else {
-        $response['error'] = 'Error al contar áreas: ' . $db->lastErrorMsg();
+/**
+ * Adds the areas Area1..Area9 that are missing from the area table
+ * (control_panel_design ships Area1..Area3 only). Idempotent.
+ *
+ * @param string $dsn   paloDB DSN of control_panel_design.db
+ *
+ * @return bool TRUE on success
+ */
+function checkAreas($dsn)
+{
+    $db = new paloDB($dsn);
+    if ($db->errMsg != '') return FALSE;
+    for ($i = 1; $i <= CONTROL_PANEL_MAX_AREA; $i++) {
+        $tupla = $db->getFirstRowQuery('SELECT COUNT(*) AS n FROM area WHERE name = ?',
+            TRUE, array("Area$i"));
+        if (!is_array($tupla)) return FALSE;
+        if ((int)$tupla['n'] > 0) continue;
+        if (!$db->genQuery(
+            'INSERT INTO area (name, height, width, description, no_column, color) '.
+            'VALUES (?, 100, 1070, ?, 5, ?)', array("Area$i", "Area $i", '#E0FFEF')))
+            return FALSE;
     }
-
-    // Insertar áreas adicionales hasta el Área 9 si es necesario
-    if ($existingAreasCount < 9) {
-        for ($i = $existingAreasCount + 1; $i <= 9; $i++) {
-            $areaName = 'Area' . $i;
-            $insertQuery = "INSERT INTO area (name, height, width, description, no_column, color)
-                VALUES ('$areaName', 100, 1070, 'Area $i', 5, '#E0FFEF');";
-
-            if ($db->query($insertQuery) === FALSE) {
-                $response['error'] = 'Error al insertar áreas adicionales: ' . $db->lastErrorMsg();
-                break;
-            }
-        }
-    }
-
-    $db->close();
-
-    // Agregar mensaje de éxito si no hay errores
-    if (!isset($response['error'])) {
-        $response['areasInserted'] = true;
-    }
-
-    // Devolver la respuesta en formato JSON
-    //echo json_encode($response);
+    return TRUE;
 }
-
 ?>

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<module>
+  <menulist>
+    <menuitem menuid="control_panel"          desc="Operator Panel"          parent="pbxconfig" module="yes" link=""      order="2">
+        <permissions>
+            <group id="1" name="administrator" desc="total access"></group>
+            <group id="2" name="Operator" desc="Operator"></group>
+        </permissions>
+        <!-- setup/installer.php grants both privileges to the Operator group -->
+        <privilege name="callcontrol" desc="Originate, hang up and send calls to voicemail; reset queue statistics">
+            <grant2group name="administrator" />
+        </privilege>
+        <privilege name="editlayout" desc="Rename and resize panels and move extensions between areas">
+            <grant2group name="administrator" />
+        </privilege>
+    </menuitem>
+  </menulist>
+</module>

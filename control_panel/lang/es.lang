@@ -52,5 +52,12 @@ $arrLangModule = array(
     "Invalid or missing parameters" => "Parámetros faltantes o inválidos",
     "Hide All" => "Ocultar Todo",
     "Show All" => "Mostrar Todo",
+    "Unimplemented method" => "Método no implementado",
+    "Method not allowed" => "Método no permitido",
+    "Invalid or missing security token, reload the page" => "Token de seguridad inválido o ausente, recargue la página",
+    "You are not authorized to perform this action" => "No está autorizado para realizar esta acción",
+    "Queue statistics are not available" => "Las estadísticas de colas no están disponibles",
+    "Hang up the active call of this extension?" => "¿Colgar la llamada activa de esta extensión?",
+    "Reset the statistics of this queue?" => "¿Reiniciar las estadísticas de esta cola?",
 );
 ?>

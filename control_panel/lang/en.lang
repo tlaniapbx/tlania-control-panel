@@ -39,5 +39,12 @@ $arrLangModule=array(
 'Invalid or missing parameters' => 'Invalid or missing parameters',
 'Hide All' => 'Hide All',
 'Show All' => 'Show All',
+'Unimplemented method' => 'Unimplemented method',
+'Method not allowed' => 'Method not allowed',
+'Invalid or missing security token, reload the page' => 'Invalid or missing security token, reload the page',
+'You are not authorized to perform this action' => 'You are not authorized to perform this action',
+'Queue statistics are not available' => 'Queue statistics are not available',
+'Hang up the active call of this extension?' => 'Hang up the active call of this extension?',
+'Reset the statistics of this queue?' => 'Reset the statistics of this queue?',
 );
 ?>

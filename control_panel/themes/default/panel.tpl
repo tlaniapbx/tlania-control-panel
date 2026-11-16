@@ -374,7 +374,7 @@
                             {{/each}}
                         </div>
                     {{else}}
-                <img class "icon" src="modules/{/literal}{$module_name}{literal}/images/loading.gif"/>
+                <img class="icon" src="modules/{/literal}{$module_name}{literal}/images/loading.gif"/>
                 {{/if}}
             {{/view}}
         {/literal}

@@ -50,6 +50,46 @@ function verificar_error_session(respuesta)
 	}
 }
 
+/* POST to an index.php action of this module with the session CSRF token
+ * (var_init.CSRF_TOKEN). The callback receives the JSON answer; a rejected
+ * request (HTTP 403/405) or a network error arrives as {status: 'error'}. */
+function controlPanelPost(params, callback)
+{
+	var token = var_init['CSRF_TOKEN'];
+	var data = $.extend({ menu: module_name, rawmode: 'yes' }, params);
+	data['control_panel_csrf'] = token;
+	return $.ajax({
+		url:		'index.php?menu=' + module_name + '&rawmode=yes',
+		type:		'POST',
+		data:		data,
+		dataType:	'json',
+		headers:	{ 'X-CSRF-Token': token },
+		success:	function (respuesta) {
+			verificar_error_session(respuesta);
+			if (callback) callback(respuesta);
+		},
+		error:		function (xhr) {
+			var respuesta = null;
+			try {
+				respuesta = $.parseJSON(xhr.responseText);
+			} catch (e) {
+				respuesta = null;
+			}
+			if (respuesta == null || typeof respuesta != 'object')
+				respuesta = { status: 'error', message: 'HTTP ' + xhr.status };
+			if (callback) callback(respuesta);
+		}
+	});
+}
+
+/* CSS attribute selector value: quotes and backslashes cannot end it early. */
+function cssAttrValue(s)
+{
+	s = String(s);
+	if (window.CSS && CSS.escape) return CSS.escape(s);
+	return s.replace(/["\\]/g, '\\$&');
+}
+
 $(document).ready(function() {
 	// Inicialización de Ember.js
 	App = Ember.Application.create({
@@ -173,9 +213,7 @@ $(document).ready(function() {
 		
 		// Observador que guarda el área asignada a esta extensión
 		saveArea: function() {
-			$.post('index.php?menu=' + module_name + '&rawmode=yes', {
-				menu:		module_name, 
-				rawmode:	'yes',
+			controlPanelPost({
 				action:		'updateExtensionPanel',
 				panel:		this.get('current_area'),
 				extension:	this.get('extension')
@@ -185,7 +223,7 @@ $(document).ready(function() {
 				if (respuesta.status == 'error') {
 					alert(respuesta.message);
 				}
-			}.bind(this), 'json');
+			}.bind(this));
 		}.observes('current_area')
 	});
 	
@@ -411,9 +449,7 @@ $(document).ready(function() {
 				this.set('editing', true);
 			},
 			save: function () {
-				$.post('index.php?menu=' + module_name + '&rawmode=yes', {
-					menu:		module_name, 
-					rawmode:	'yes',
+				controlPanelPost({
 					action:		'updatePanelDesc',
 					panel:		this.get('name'),
 					description:this.get('description')
@@ -423,13 +459,11 @@ $(document).ready(function() {
 					if (respuesta.status == 'error') {
 						alert(respuesta.message);
 					}
-				}.bind(this), 'json');
+				}.bind(this));
 				this.set('editing', false);
 			},
 			dialvoicemail: function(sourceExtension) {
-				$.post('index.php?menu=' + module_name + '&rawmode=yes', {
-					menu:		module_name, 
-					rawmode:	'yes',
+				controlPanelPost({
 					action:		'voicemailExtension',
 					source:		sourceExtension.get('extension')
 				},
@@ -438,7 +472,7 @@ $(document).ready(function() {
 					if (respuesta.status == 'error') {
 						alert(respuesta.message);
 					}
-				}.bind(this), 'json');
+				}.bind(this));
 			}
 		},
 		findIndexBy: function(key, value) {
@@ -718,9 +752,7 @@ $(document).ready(function() {
 			}
 			var sourceExtension = srcController.objectAt(extpos);
 
-			$.post('index.php?menu=' + module_name + '&rawmode=yes', {
-				menu:		module_name, 
-				rawmode:	'yes',
+			controlPanelPost({
 				action:		'callExtension',
 				source:		sourceExtension.get('extension'),
 				target:		targetExtension.get('extension')
@@ -733,7 +765,7 @@ $(document).ready(function() {
 				}
 				*/
 				console.debug(respuesta);
-			}.bind(this), 'json');
+			}.bind(this));
 		}
 	});
 	
@@ -746,21 +778,22 @@ $(document).ready(function() {
 		cursor:		'crosshair',
 		zIndex:		990,
 		
+		// Double click hangs up the active call of the extension, after a
+		// confirmation (an accidental double click must not drop a call).
 		doubleClick: function (event) {
 			var targetExtension = this.get('context');
-			$.post('index.php?menu=' + module_name + '&rawmode=yes', {
-				menu:		module_name, 
-				rawmode:	'yes',
-				//action:		'hangupExtension',
+			if (targetExtension.get('trunkstate') == 'Down') return;
+			if (!confirm(arrLang_main['LBL_CONFIRM_HANGUP'])) return;
+			controlPanelPost({
+				action:		'hangupExtension',
 				target:		targetExtension.get('extension')
-
 			},
 			function(respuesta) {
 				verificar_error_session(respuesta);
 				if (respuesta.status == 'error') {
 					alert(respuesta.message);
 				}
-			}.bind(this), 'json');
+			}.bind(this));
 		}
 	});
 	
@@ -875,15 +908,19 @@ $(document).ready(function() {
 				this.longPoll = null;
 			}
 			
-			$.post('index.php?menu=' + module_name + '&rawmode=yes', {
-				menu:		module_name, 
-				rawmode:	'yes',
-				action:		'pbxStatusShutdown'
-			},
-			function(respuesta) {
-				verificar_error_session(respuesta);
-				console.debug(respuesta);
-			}.bind(this), 'json');
+			// The page is unloading: sendBeacon survives it, an XHR may not.
+			if (navigator.sendBeacon && window.FormData) {
+				var fd = new FormData();
+				fd.append('menu', module_name);
+				fd.append('rawmode', 'yes');
+				fd.append('action', 'pbxStatusShutdown');
+				fd.append('control_panel_csrf', var_init['CSRF_TOKEN']);
+				navigator.sendBeacon('index.php?menu=' + module_name + '&rawmode=yes', fd);
+			} else {
+				controlPanelPost({
+					action:		'pbxStatusShutdown'
+				}, null);
+			}
 		},
 		
 		localizarControladorExtension: function(key, value) {
@@ -1092,9 +1129,7 @@ $(document).ready(function() {
 			for (var i = 0; i < panelGroups[pgroup].length; i++) {
 				panelGroups[pgroup][i].set('width', width);
 			}
-			$.post('index.php?menu=' + module_name + '&rawmode=yes', {
-				menu:			module_name, 
-				rawmode:		'yes',
+			controlPanelPost({
 				action:			'updatePanelSize',
 				width:			width,
 				panelgroup:		pgroup
@@ -1104,7 +1139,7 @@ $(document).ready(function() {
 				if (respuesta.status == 'error') {
 					alert(respuesta.message);
 				}
-			}.bind(this), 'json');
+			}.bind(this));
 		}
 
 	});
@@ -1401,205 +1436,18 @@ document.addEventListener("click", function(event) {
 
 
 
-function buttonAction(userExt, userTech, action){
-
-	var sameUser 	 = parseInt(userExt);
-	var userActive = false;
-
-		if (userTech === 0){
-			userTech = 'PJSIP'
-		} else {
-			userTech = 'SIP'
-		}
-
-		var divToFind = document.querySelector('div[data-idattr="'+userTech+'/'+userExt+'"]');
-
-		//console.log(divToFind.attributes[1].textContent);
-
-		if (divToFind && divToFind.attributes[1].textContent.includes('pbxactive')) {
-		    userActive = true;
-		}
-
-	console.log(userActive);
-	if (action === "Voicemail") {
-		$.ajax({
-					url: "/modules/"+module_name+"/libs/buttonActions.php",
-					   type: "get", //send it through get method
-					      data: {
-								    	userExt: 						userExt,
-								    	userTech: 					userTech, 
-					            action: 						action,
-					            },
-						          success: function(response) {
-						          console.log(response);
-						          selectedExtension = null;
-											selectedTech = null;
-					            },
-						          error: function(xhr) {
-						          //Do Something to handle error
-						          console.log(xhr);
-						          alert("Se ha producido un error al realizar la accion.")
-					            }
-				});
-
-	}else {
-
-		if (!selectedExtension) {
-				buttonWarning(1);
-				selectedExtension = null;
-				selectedTech = null;
-		} else if (sameUser === parseInt(selectedExtension)){
-				buttonWarning(2);
-				selectedExtension = null;
-				selectedTech = null;
-		} else if (userActive !== true){
-				buttonWarning(4);
-				selectedExtension = null;
-				selectedTech = null;
-		}else {
-				$.ajax({
-					url: "/modules/"+module_name+"/libs/buttonActions.php",
-					   type: "get", //send it through get method
-					      data: {
-								    	userExt: 						userExt,
-								    	userTech: 					userTech, 
-					            selectedExtension: 	parseInt(selectedExtension),
-					            selectedTech: 			selectedTech,
-					            action: 						action,
-					            },
-						          success: function(response) {
-						          console.log(response);
-						          selectedExtension = null;
-											selectedTech = null;
-					            },
-						          error: function(xhr) {
-						          //Do Something to handle error
-						          console.log(xhr);
-						          alert("Se ha producido un error al realizar la accion.")
-					            }
-				});
-		}
-	}
-
-	selectedExtension = null;
-	selectedTech = null;
-	
-};
-
-function buttonHangup(userExt, userTech, line, action){
-	var userLoged = parseInt(userExt);
-
-	if (userTech === 0){
-		userTech = 'PJSIP'
-	} else {
-		userTech = 'SIP'
-	}
-
-	if (!selectedExtension) {
-			buttonWarning(1);
-				selectedExtension = null;
-				selectedTech 			= null;
-				line1							= null;
-				line2							= null;
-	} else if (line === null){
-			buttonWarning(3);
-				selectedExtension = null;
-				selectedTech 			= null;
-				line1							= null;
-				line2							= null;
-	} else {
-					$.ajax({
-				          url: "/modules/"+module_name+"/libs/buttonActions.php",
-				          type: "get", //send it through get method
-				             data: {
-							    					userExt: 						userExt,
-							    					userTech: 					userTech, 
-				                    selectedExtension: 	parseInt(selectedExtension),
-				                    selectedTech: 			selectedTech,
-				                    action: 						action,
-				                    line: 							line,
-				                    },
-					                    success: function(response) {
-					                    console.log(response);
-					                    selectedExtension = null;
-															selectedTech 			= null;
-															line1							= null;
-															line2							= null;
-				                    },
-					                    error: function(xhr) {
-					                    //Do Something to handle error
-					                    console.log(xhr);
-					                    alert("Se ha producido un error al realizar la accion.")
-				                  	}
-				        });
-	}
-
-	selectedExtension = null;
-	selectedTech 			= null;
-	line1							= null;
-	line2							= null;
-};
-
-
-
-function buttonWarning(number) {
-    const notificationContainer = document.createElement('div');
-    notificationContainer.classList.add('notification-container');
-    if (number === 1) {
-        notificationContainer.innerHTML = `
-            <div style="position: relative;">
-                <p class="notification-message">¡Debe seleccionar una extension de destino!</p>
-            </div>
-        `;
-    } else if (number === 2) {
-        notificationContainer.innerHTML = `
-            <div style="position: relative;">
-                <p class="notification-message">¡No puede seleccionar su propia extension como destino!</p>
-            </div>
-        `;
-    } else if (number === 3) {
-        notificationContainer.innerHTML = `
-            <div style="position: relative;">
-                <p class="notification-message">¡La extension seleccionada, no cuenta con llamadas en esta linea!</p>
-            </div>
-        `;
-    } else if (number === 4) {
-        notificationContainer.innerHTML = `
-            <div style="position: relative;">
-                <p class="notification-message">¡Su extension no se encuentra conectada para realizar esta acción!</p>
-            </div>
-        `;
-    }else if (number === 5) {
-        notificationContainer.innerHTML = `
-            <div style="position: relative;">
-                <p class="notification-message">¡Su cuenta no tiene una extension asociada!</p>
-            </div>
-        `;
-    }
-
-    document.body.appendChild(notificationContainer);
-
-    setTimeout(function() {
-        notificationContainer.style.opacity = '1';
-    }, 100);
-
-    setTimeout(function() {
-        notificationContainer.style.opacity = '0';
-
-        setTimeout(function() {
-            document.body.removeChild(notificationContainer);
-        }, 500);
-    }, 2500);
-}
-
-
-
 ////////////////////////////////////////////AGENTS CONTROL STATUS ////////////////////////////////////////////////////////////////////////////
 
 let solicitudEnCurso = false;
 let ultimoTiempoSolicitud = 0;
+let queueRefreshTimer = null;
 
+/* Queue statistics (answered, abandoned, members) from index.php?action=queueStats.
+ * Rate-limited to one request every 2 seconds, refreshed every 5 minutes. */
 function refreshQueues() {
+    if (queueRefreshTimer == null) {
+        queueRefreshTimer = setInterval(refreshQueues, 300000);
+    }
     if (solicitudEnCurso) {
         return; // Evitar solicitudes adicionales si una ya está en curso
     }
@@ -1610,108 +1458,134 @@ function refreshQueues() {
     }
 
     solicitudEnCurso = true;
-    
-    // Realizar la solicitud AJAX al servidor para obtener los datos
-    fetch('/modules/' + module_name + '/libs/utilities.php')
-        .then(response => response.json())
-        .then(data => {
-            actualizarUI(data);
+    $.ajax({
+        url:        'index.php',
+        type:       'GET',
+        data:       { menu: module_name, rawmode: 'yes', action: 'queueStats' },
+        dataType:   'json',
+        success:    function (respuesta) {
+            verificar_error_session(respuesta);
+            if (respuesta.status == 'success' && $.isArray(respuesta.queues)) {
+                actualizarUI(respuesta.queues);
+            } else if (respuesta.message) {
+                console.error('queueStats: ' + respuesta.message);
+            }
+        },
+        error:      function (xhr) {
+            console.error('Error al obtener datos de colas: HTTP ' + xhr.status);
+        },
+        complete:   function () {
             solicitudEnCurso = false;
             ultimoTiempoSolicitud = Date.now();
-        })
-        .catch(error => {
-            console.error('Error al obtener datos:', error);
-            solicitudEnCurso = false;
-        });
-  setInterval(refreshQueues, 300000);
+        }
+    });
+}
+
+/* Element built from constant markup (no data from the PBX in it). */
+function markupNode(html) {
+    const t = document.createElement('template');
+    t.innerHTML = html;
+    return t.content;
+}
+
+function labeledCount(className, label, value) {
+    const span = document.createElement('span');
+    span.className = className;
+    const strong = document.createElement('strong');
+    strong.title = 'Estos datos se actualizan cada 5 minutos.';
+    strong.textContent = label + ':';
+    span.appendChild(strong);
+    span.appendChild(document.createTextNode(' (' + String(value) + ')'));
+    return span;
 }
 
 function actualizarUI(data) {
     // Recorre los datos y crea o actualiza los elementos correspondientes
     data.forEach(queueData => {
-        const queueNumber = queueData.Queue.trim();
-        const divConDataIDAttr = document.querySelector(`[data-idattr="QUEUE/${queueNumber}"]`);
+        if (queueData == null || queueData.Queue == null) return;
+        const queueNumber = String(queueData.Queue).trim();
+        const divConDataIDAttr = document.querySelector('[data-idattr="QUEUE/' + cssAttrValue(queueNumber) + '"]');
         
         if (divConDataIDAttr) {
             const queueAgentsDiv = divConDataIDAttr.querySelector('.Queue-Agents');
 
             if (queueAgentsDiv) {
-                var html = '';
-
-                if (queueData.Members) {
-                    html += '<span>';
-                    html += '<strong>Agents:</strong>';
-                    html += '</span>';
-                    html += '<br>';
+                queueAgentsDiv.textContent = '';
+                if ($.isArray(queueData.Members)) {
+                    const title = document.createElement('span');
+                    const strong = document.createElement('strong');
+                    strong.textContent = 'Agents:';
+                    title.appendChild(strong);
+                    queueAgentsDiv.appendChild(title);
+                    queueAgentsDiv.appendChild(document.createElement('br'));
 
                     queueData.Members.forEach(member => {
-                        html += generateAgentHTML(member, queueNumber);
+                        queueAgentsDiv.appendChild(generateAgentNode(member));
                     });
                 }
-
-                queueAgentsDiv.innerHTML = html;
             }
             const queueParameters = divConDataIDAttr.querySelector('.queueParameters');
             if (queueParameters) {
-            	var html = '';
-            	html += '<div>';
-							html += '<span class="answered" style="margin-right: 20px"><strong title="Estos datos se actualizan cada 5 minutos.">Answered:</strong> (' + queueData.Completed + ')</span>';
-							html += '<span class="abandoned"><strong title="Estos datos se actualizan cada 5 minutos.">Abandoned:</strong> (' + queueData.Abandoned + ')</span>';
-							html += '</div>';
-              queueParameters.innerHTML = html;
+                const div = document.createElement('div');
+                const answered = labeledCount('answered', 'Answered', queueData.Completed);
+                answered.style.marginRight = '20px';
+                div.appendChild(answered);
+                div.appendChild(labeledCount('abandoned', 'Abandoned', queueData.Abandoned));
+                queueParameters.textContent = '';
+                queueParameters.appendChild(div);
             }
         }
     });
 }
 
+/* Status icon plus "location - name" of a queue member, as text nodes. */
+function fillAgentNode(node, status, text) {
+    node.textContent = '';
+    node.appendChild(markupNode(status.circleHTML));
+    const info = document.createElement('span');
+    info.className = 'agent-info';
+    info.appendChild(markupNode(status.statusImage));
+    info.appendChild(document.createTextNode(text));
+    node.appendChild(info);
+    node.appendChild(document.createElement('br'));
+}
 
-function generateAgentHTML(member) {
-    var html = '';
-    var status = memberStatus(member.Status, member.Paused);
+function generateAgentNode(member) {
+    const status = memberStatus(String(member.Status), String(member.Paused));
+    const name = String(member.Name == null ? '' : member.Name);
+    const location = String(member.Location == null ? '' : member.Location);
 
-    console.log(member);
-
-    html += '<div class="agent-container" data-member-number="'+ member.Location + '">';
-    html += status.circleHTML; // Aquí utilizamos el HTML del círculo
-    html += '<span class="agent-info">' + status.statusImage +'</span>';
-    if (member.Name.includes("Local/")) {
-    	html +=	'<span style="margin-left:1px">'+ member.Name +'</span><br>';
-		} else {
-			html +=	'<span style="margin-left:1px">'+ member.Location +' - '+ member.Name +'</span><br>';
-		}
-    html += '</div>';
-
-    return html;
+    const div = document.createElement('div');
+    div.className = 'agent-container';
+    div.setAttribute('data-member-number', location);
+    fillAgentNode(div, status, name.includes('Local/') ? name : location + ' - ' + name);
+    return div;
 }
 
 function refreshAgents(member) {
-  if (member) {
+  if ($.isArray(member)) {
     member.forEach(item => {
-      //const regex = /\/(.*?)@/;
-      //const match = item.Interface.match(regex);
+      if (item == null || typeof item.Interface != 'string') return;
       const afterSlash = item.Interface.split('/')[1];
+      if (afterSlash == null) return;
       const result = afterSlash.includes('@') ? afterSlash.split('@')[0] : afterSlash;
 
       if (result) {
         const memberNumber = result;
+        const memberName = String(item.MemberName == null ? '' : item.MemberName);
         // Buscar todos los elementos div con el atributo data-member-number igual al valor extraído
-        const divsToUpdate = document.querySelectorAll('.agent-container[data-member-number="'+memberNumber+'"]');
+        const divsToUpdate = document.querySelectorAll('.agent-container[data-member-number="' + cssAttrValue(memberNumber) + '"]');
 
         divsToUpdate.forEach(divToUpdate => {
-          // Actualizar el contenido de cada div
-          var status = memberStatus(item.Status, item.Paused);
-          var html = status.circleHTML; // Aquí utilizamos el HTML del círculo
-          if (memberNumber.length > "8"){
-          	html += '<span class="agent-info">'+status.statusImage+'' +item.MemberName +'</span><br>';
-          } else {
-          	html += '<span class="agent-info">'+status.statusImage+''+memberNumber+' - '+ item.MemberName +'</span><br>';
-          }
-          divToUpdate.innerHTML = html;
+          const status = memberStatus(String(item.Status), String(item.Paused));
+          fillAgentNode(divToUpdate, status,
+            (memberNumber.length > 8) ? memberName : memberNumber + ' - ' + memberName);
         });
       }
     });
   }
 }
+
 
 function memberStatus(status, paused) {
     if (paused !== "0" && status !== "5") {
@@ -1766,28 +1640,28 @@ function memberStatus(status, paused) {
 }
 
 
+/* Reset the statistics of a queue (idattr "QUEUE/<name>") through
+ * index.php?action=resetQueueStats (AMI QueueReset), then reload them. */
 function refreshQueueParameters(queue) {
-    var cadena = queue;
-    var expresionRegular = /\/(.+)/;
-    var coincidencias = cadena.match(expresionRegular);
+    var coincidencias = String(queue).match(/\/(.+)/);
     var cleanQueue = coincidencias ? coincidencias[1] : null;
+    if (cleanQueue == null || !/^[A-Za-z0-9_-]{1,64}$/.test(cleanQueue)) return;
+    if (!confirm(arrLang_main['LBL_CONFIRM_RESET'])) return;
 
-    // Enviar el valor a PHP como una cadena simple en lugar de JSON
-    fetch('/modules/'+module_name+'/libs/utilities.php', {
-        method: 'POST',
-        body: 'cleanQueue=' + cleanQueue, // Enviar como una cadena simple
-        headers: {
-            'Content-Type': 'application/x-www-form-urlencoded' // Usar el tipo de contenido adecuado
+    controlPanelPost({
+        action:     'resetQueueStats',
+        queue:      cleanQueue
+    },
+    function (respuesta) {
+        if (respuesta.status == 'error') {
+            alert(respuesta.message);
+            return;
         }
-    })
-    .then(response => response.json())
-    .then(data => {
+        ultimoTiempoSolicitud = 0;
         refreshQueues();
-    })
-    .catch(error => {
-        console.error('Error:', error);
     });
 }
+
 
 
 //////////////////////////////////////////// COUNT EXTENSIONS CONTROL ////////////////////////////////////////////////////////////////////////////
