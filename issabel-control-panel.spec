@@ -3,7 +3,7 @@
 Summary: Issabel Operator Panel (real-time PBX control panel)
 Name: issabel-control-panel
 Version: 5.0.0
-Release: 1
+Release: 2
 License: GPL
 Group:   Applications/System
 Source0: %{name}-%{version}.tar.gz
@@ -50,10 +50,13 @@ pathModule="/usr/share/issabel/module_installer/%{name}-%{version}-%{release}"
 # Add the Operator Panel to the PBX menu.
 issabel-menumerge "$pathModule/menu.xml"
 
-# Grant the Operator group the panel and its privileges (acl.db belongs to
-# asterisk, so it runs as asterisk, without a shell, in its own session).
-if ! setsid -w runuser -u asterisk -- /usr/bin/php "$pathModule/setup/installer.php" ; then
-    echo "WARNING: $pathModule/setup/installer.php reported errors" >&2
+# Grant the Operator group the panel and its privileges on first install
+# only (an administrator's later revoke survives upgrades). acl.db belongs
+# to asterisk, so it runs as asterisk, without a shell, in its own session.
+if [ $1 -eq 1 ] ; then
+    if ! setsid -w runuser -u asterisk -- /usr/bin/php "$pathModule/setup/installer.php" ; then
+        echo "WARNING: $pathModule/setup/installer.php reported errors" >&2
+    fi
 fi
 
 %clean
@@ -71,6 +74,11 @@ fi
 /usr/share/issabel/module_installer/%{name}-%{version}-%{release}
 
 %changelog
+* Mon Nov 16 2026 Issabel modernization <noreply@issabel.invalid> - 5.0.0-2
+- Queue members on load (QueueStatus sends Name/Location); panel
+  descriptions without braces (Handlebars templates); HEAD no longer runs
+  the event stream; Operator grant only on first install.
+
 * Mon Nov 16 2026 Issabel modernization <noreply@issabel.invalid> - 5.0.0-1
 - First package of the Operator Panel (removed from issabel-pbx upstream),
   ported to AlmaLinux 10, PHP 8.5 and Asterisk 24: own menu entry under

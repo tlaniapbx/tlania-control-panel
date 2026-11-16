@@ -35,7 +35,8 @@ FILES=$(sed -n '/^%files/,/^%changelog/p' "$SPEC")
 # --- spec: header ---
 check "spec: Name issabel-control-panel" grep -Eq '^Name:[[:space:]]*issabel-control-panel$' <<<"$BODY"
 check "spec: Version 5.0.0" grep -Eq '^Version:[[:space:]]*5\.0\.0$' <<<"$BODY"
-check "spec: Release 1" grep -Eq '^Release:[[:space:]]*1$' <<<"$BODY"
+check "spec: Release 2" grep -Eq '^Release:[[:space:]]*2$' <<<"$BODY"
+check "spec: Operator grant only on first install" grep -Pzq 'if \[ \$1 -eq 1 \] ; then\n    if ! setsid -w runuser -u asterisk' <<<"$BODY"
 check "spec: noarch" grep -Eq '^BuildArch:[[:space:]]*noarch$' <<<"$BODY"
 check "spec: has a %changelog entry" grep -Eq '^\* .* - 5\.0\.0-1$' "$SPEC"
 

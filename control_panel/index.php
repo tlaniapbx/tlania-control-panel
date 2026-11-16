@@ -114,7 +114,7 @@ function controlPanelCheckRequest($action, $method, $csrfToken, $hasPrivilege)
     if (!is_string($action) || !isset($actions[$action]))
         return array(400, _tr('Unimplemented method'));
     $rule = $actions[$action];
-    if ($method !== $rule['method'] && !($rule['method'] == 'GET' && $method == 'HEAD'))
+    if ($method !== $rule['method'])
         return array(405, _tr('Method not allowed'));
     if ($rule['method'] == 'POST' && !controlPanelCsrfValid($csrfToken))
         return array(403, _tr('Invalid or missing security token, reload the page'));
@@ -185,9 +185,11 @@ function controlPanelValidPanel($panel)
 /* Panel description: printable text, no markup-relevant control characters. */
 function controlPanelValidDescription($description)
 {
-    // 1-100 UTF-8 characters (invalid UTF-8 does not match with /u)
+    // 1-100 UTF-8 characters (invalid UTF-8 does not match with /u); no
+    // braces: the description is placed in a text/x-handlebars template, where
+    // HTML escaping does not stop "{{...}}" from being compiled
     return is_string($description)
-        && preg_match('/^[^\x00-\x1F\x7F]{1,100}$/uD', $description) === 1;
+        && preg_match('/^[^\x00-\x1F\x7F{}]{1,100}$/uD', $description) === 1;
 }
 
 /* JSON for a <script> block: no </script>, quotes or & can break out of it. */

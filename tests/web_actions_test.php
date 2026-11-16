@@ -275,6 +275,13 @@ section('read actions', function () use ($TOKEN) {
         && in_array(array('sse_handle'), $r['calls'], TRUE), json_encode($r['calls']));
     $r = request('POST', array(), array('action' => 'pbxStatus', 'control_panel_csrf' => $TOKEN));
     check('pbxStatus: POST is 405', $r['code'] == 405);
+    // verifier: HEAD used to run the SSE stream (a worker for up to 120 s)
+    $r = request('HEAD', array('action' => 'pbxStatus'));
+    check('pbxStatus: HEAD is 405 and does not stream', $r['code'] == 405
+        && !in_array(array('sse_handle'), $r['calls'], TRUE), json_encode($r['calls']));
+    // verifier: "{{" in a description is compiled by Handlebars
+    check('description with Handlebars braces refused', !controlPanelValidDescription('{{view App.X}}')
+        && !controlPanelValidDescription('a}b') && controlPanelValidDescription('Front desk (2)'));
 
     $r = request('GET', array('action' => 'nosuchaction'));
     check('unknown action: JSON error, nothing runs', is_array($r['json'])

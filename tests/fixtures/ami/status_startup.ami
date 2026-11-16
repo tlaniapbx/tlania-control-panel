@@ -257,8 +257,7 @@ Status: 1
 Paused: 0
 PausedReason: 
 Wrapuptime: 0
-MemberName: Bob
-Interface: PJSIP/101
+Location: PJSIP/101
 
 Event: QueueMember
 ActionID: {ACTIONID}
@@ -276,8 +275,7 @@ Status: 5
 Paused: 0
 PausedReason: 
 Wrapuptime: 0
-MemberName: Agent/9000
-Interface: Agent/9000
+Location: Agent/9000
 
 Event: QueueStatusComplete
 ActionID: {ACTIONID}

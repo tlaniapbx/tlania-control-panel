@@ -1005,6 +1005,12 @@ class paloControlPanelStatus extends paloInterfaceSSE
     function msg_QueueMember($sEvent, $params, $sServer, $iPort)
     {
         $this->_dumpevent($sEvent, $params);
+        // QueueStatus' QueueMember event sends Name/Location (app_queue.c),
+        // while QueueMemberStatus/Added/Removed send MemberName/Interface
+        if (!isset($params['Interface']) && isset($params['Location']))
+            $params['Interface'] = $params['Location'];
+        if (!isset($params['MemberName']) && isset($params['Name']))
+            $params['MemberName'] = $params['Name'];
         if (!$this->_isEnumEvent($params) || !$this->_validQueueMember($params)) return;
 
         $q =& $this->_internalState['queues'][$params['Queue']];
