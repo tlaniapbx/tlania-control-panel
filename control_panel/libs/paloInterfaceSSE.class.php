@@ -69,6 +69,8 @@ abstract class paloInterfaceSSE
      * procesados por findEventStateDifferences(). Se debe de devolver TRUE si
      * se ha capturado exitosamente al menos un evento, o FALSO si ocurrió un
      * error durante la espera.
+     * The wait must be short (about one second): between waits the stream
+     * re-reads the session, sends keepalives and checks its time limit.
      */
     abstract function waitForEvents();
     
@@ -99,6 +101,9 @@ abstract class paloInterfaceSSE
     /**
      * Este método se llama cuando se va a finalizar el monitoreo y deben 
      * cerrarse todos los recursos usados.
+     * It is also called when the browser closed the connection, when a
+     * shutdown was requested through the session and when the stream reaches
+     * its time limit, so it must release the AMI connection.
      */
     function shutdown() {}
 }
