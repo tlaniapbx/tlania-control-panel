@@ -348,7 +348,7 @@ section('main page', function () use ($scratch, $TOKEN) {
         'Area1'     => array('name' => 'Area1', 'width' => 380, 'description' => '<b>"Desk"</b>', 'color' => '#FCF9D2'),
     );
     $smarty = new FakeSmarty();
-    $smarty->vars['HEADER_LIBS_JQUERY'] = '<script src="libs/js/jquery/jquery-1.11.2.min.js"></script>';
+    $smarty->vars['HEADER_LIBS_JQUERY'] = '<script src="libs/js/jquery/jquery-3.7.1.min.js"></script>';
     $smarty->vars['HEADER_MODULES'] = implode("\n", array(
         '<script src="modules/control_panel/themes/default/js/ember-1.5.1.min.js"></script>',
         '<script src="modules/control_panel/themes/default/js/handlebars-1.3.0.js"></script>',
@@ -370,7 +370,7 @@ section('main page', function () use ($scratch, $TOKEN) {
         && $smarty->vars['AREA_DESCR_AREA1'] === '&lt;b&gt;&quot;Desk&quot;&lt;/b&gt;',
         isset($smarty->vars['AREA_DESCR_AREA1']) ? $smarty->vars['AREA_DESCR_AREA1'] : '(unset)');
     check('module jQuery 1.8.3 does not replace the framework jQuery',
-        strpos($smarty->vars['HEADER_LIBS_JQUERY'], 'jquery-1.11.2') !== FALSE
+        strpos($smarty->vars['HEADER_LIBS_JQUERY'], 'jquery-3.7.1') !== FALSE
         && strpos($smarty->vars['HEADER_MODULES'], 'jquery-1.8.3') === FALSE);
     check('Handlebars loads before Ember', strpos($smarty->vars['HEADER_MODULES'], 'handlebars')
         < strpos($smarty->vars['HEADER_MODULES'], 'ember-'));

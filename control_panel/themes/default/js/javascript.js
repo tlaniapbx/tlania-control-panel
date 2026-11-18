@@ -23,20 +23,6 @@ if (!Function.prototype.bind) {
 	};
 }
 
-
-// IE6 e IE8 funcionan incorrectamente al anidar draggables
-// http://bugs.jqueryui.com/ticket/4333
-$.extend($.ui.draggable.prototype, (function (orig) {
-          return {
-            _mouseCapture: function (event) {
-              var result = orig.call(this, event);
-              if (result && $.browser.msie) event.stopPropagation();
-              return result;
-            }
-          };
-})($.ui.draggable.prototype["_mouseCapture"]));
-
-
 var module_name = 'control_panel';
 var App = null;
 
@@ -71,7 +57,7 @@ function controlPanelPost(params, callback)
 		error:		function (xhr) {
 			var respuesta = null;
 			try {
-				respuesta = $.parseJSON(xhr.responseText);
+				respuesta = JSON.parse(xhr.responseText);
 			} catch (e) {
 				respuesta = null;
 			}
@@ -873,7 +859,7 @@ $(document).ready(function() {
 				this.evtSource = new EventSource('index.php?' + $.param(params));
 				this.evtSource.onmessage = function(event) {
 					this.set('connected', true);
-					this.manejarRespuestaStatus($.parseJSON(event.data));
+					this.manejarRespuestaStatus(JSON.parse(event.data));
 				}.bind(this);
 				this.evtSource.onerror = function(event) {
 					this.set('connected', false);
@@ -891,7 +877,7 @@ $(document).ready(function() {
 			}
 			
 			// Apagar el SSE al cerrar la ventana
-			$(window).unload(this.pbxStatus_shutdown.bind(this));
+			$(window).on('pagehide', this.pbxStatus_shutdown.bind(this));
 		},
 		
 		pbxStatus_shutdown: function () {
@@ -1465,7 +1451,7 @@ function refreshQueues() {
         dataType:   'json',
         success:    function (respuesta) {
             verificar_error_session(respuesta);
-            if (respuesta.status == 'success' && $.isArray(respuesta.queues)) {
+            if (respuesta.status == 'success' && Array.isArray(respuesta.queues)) {
                 actualizarUI(respuesta.queues);
             } else if (respuesta.message) {
                 console.error('queueStats: ' + respuesta.message);
@@ -1511,7 +1497,7 @@ function actualizarUI(data) {
 
             if (queueAgentsDiv) {
                 queueAgentsDiv.textContent = '';
-                if ($.isArray(queueData.Members)) {
+                if (Array.isArray(queueData.Members)) {
                     const title = document.createElement('span');
                     const strong = document.createElement('strong');
                     strong.textContent = 'Agents:';
@@ -1563,7 +1549,7 @@ function generateAgentNode(member) {
 }
 
 function refreshAgents(member) {
-  if ($.isArray(member)) {
+  if (Array.isArray(member)) {
     member.forEach(item => {
       if (item == null || typeof item.Interface != 'string') return;
       const afterSlash = item.Interface.split('/')[1];

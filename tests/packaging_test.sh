@@ -35,7 +35,7 @@ FILES=$(sed -n '/^%files/,/^%changelog/p' "$SPEC")
 # --- spec: header ---
 check "spec: Name issabel-control-panel" grep -Eq '^Name:[[:space:]]*issabel-control-panel$' <<<"$BODY"
 check "spec: Version 5.0.0" grep -Eq '^Version:[[:space:]]*5\.0\.0$' <<<"$BODY"
-check "spec: Release 3" grep -Eq '^Release:[[:space:]]*3$' <<<"$BODY"
+check "spec: Release 4" grep -Eq '^Release:[[:space:]]*4$' <<<"$BODY"
 check "spec: Operator grant only on first install" grep -Pzq 'if \[ \$1 -eq 1 \] ; then\n    if ! setsid -w runuser -u asterisk' <<<"$BODY"
 check "spec: noarch" grep -Eq '^BuildArch:[[:space:]]*noarch$' <<<"$BODY"
 check "spec: has a %changelog entry" grep -Eq '^\* .* - 5\.0\.0-1$' "$SPEC"
@@ -44,8 +44,8 @@ check "spec: has a %changelog entry" grep -Eq '^\* .* - 5\.0\.0-1$' "$SPEC"
 refute "spec: no yum dependency" grep -Eq '^Requires(\([a-z,]+\))?:.*\byum\b' <<<"$BODY"
 refute "spec: no file requires on /bin or /sbin paths" \
     grep -Eq '^(Requires|Requires\([a-z,]+\)):[[:space:]]*/(s?bin)/' <<<"$BODY"
-check "spec: requires issabel-framework >= 5.0.0-8" \
-    grep -Eq '^Requires:[[:space:]]*issabel-framework[[:space:]]*>=[[:space:]]*5\.0\.0-8' <<<"$BODY"
+check "spec: requires issabel-framework >= 5.0.0-11" \
+    grep -Eq '^Requires:[[:space:]]*issabel-framework[[:space:]]*>=[[:space:]]*5\.0\.0-11' <<<"$BODY"
 check "spec: requires issabel-pbx (control_panel_design schema)" grep -Eq '^Requires:[[:space:]]*issabel-pbx\b' <<<"$BODY"
 check "spec: requires issabel-reports (paloSantoTrunk)" grep -Eq '^Requires:[[:space:]]*issabel-reports\b' <<<"$BODY"
 check "spec: requires issabelPBX (phpagi-asmanager)" grep -Eq '^Requires:[[:space:]]*issabelPBX\b' <<<"$BODY"
