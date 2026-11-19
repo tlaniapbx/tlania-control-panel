@@ -84,6 +84,27 @@ guarded('bounded wait', function () {
     check(microtime(TRUE) - $t < 3, 'wait_response gives up after responseTimeout');
 });
 
+guarded('late reply never answers the next action', function () {
+    list($ami, $ast) = ami_pair();
+    $ami->responseTimeout = 1;
+    // first action times out; its reply arrives late
+    check_equal(NULL, $ami->send_request('Ping'), 'first action times out');
+    $sent = parse_actions(asterisk_read($ast));
+    $id1 = $sent[0]['ActionID'] ?? '';
+    check($id1 !== '', 'every action carries an ActionID');
+    $id2 = preg_replace_callback('/(\d+)$/', function ($m) { return (string)($m[1] + 1); }, $id1);
+    asterisk_write($ast, "Response: Success\r\nActionID: $id1\r\nPing: Pong\r\n\r\n".
+        "Response: Success\r\nActionID: $id2\r\nMessage: reply of the second action\r\n\r\n");
+    $r = $ami->send_request('CoreStatus');
+    check_equal('reply of the second action', $r['Message'] ?? NULL, 'the second action gets its own reply, not the late one');
+    $sent = parse_actions(asterisk_read($ast));
+    check_equal($id2, $sent[0]['ActionID'] ?? NULL, 'ActionIDs are sequential per connection');
+    // an ActionID given by the caller is kept
+    asterisk_write($ast, "Response: Success\r\nActionID: mine-7\r\nMessage: ok\r\n\r\n");
+    $r = $ami->send_request('Ping', array('ActionID' => 'mine-7'));
+    check_equal('ok', $r['Message'] ?? NULL, 'caller ActionID kept and matched');
+});
+
 guarded('source checks', function () {
     $src = file_get_contents(PANEL_LIBS.'/AGI_AsteriskManager2.class.php');
     check(!preg_match('/assert\s*\(\s*[\'"]/', $src), 'no assert() with a string argument');

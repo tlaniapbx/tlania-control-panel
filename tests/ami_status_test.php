@@ -24,7 +24,7 @@ $GLOBALS['AMI_TEST_DB'] = array(
     array('FROM parkplus', array(array('parkpos' => '71', 'numslots' => '8'))),
     array('FROM item_box', array()),
 );
-$GLOBALS['AMI_TEST_TRUNKS'] = array(array('1', 'PJSIP/trunk1'));
+$GLOBALS['AMI_TEST_TRUNKS'] = array(array('1', 'PJSIP/trunk1'), array('2', 'PJSIP/trunk2'));
 
 list($ami, $asterisk) = ami_pair('ScriptedAMI');
 $ami->asteriskEnd = $asterisk;
@@ -79,6 +79,7 @@ guarded('startup actions', function () use ($asterisk) {
     check(!in_array('MeetmeList', $sent), 'startup does not use MeetmeList');
     check(!in_array('DAHDIShowChannels', $sent), 'no DAHDIShowChannels without chan_dahdi');
     check(in_array('PJSIPShowContacts', $sent), 'startup uses PJSIPShowContacts');
+    check(in_array('PJSIPShowRegistrationsOutbound', $sent), 'startup uses PJSIPShowRegistrationsOutbound');
     check(in_array('ConfbridgeListRooms', $sent) && in_array('ConfbridgeList', $sent),
         'startup uses ConfbridgeListRooms + ConfbridgeList');
 });
@@ -93,6 +94,9 @@ if (is_array($st)) {
     check_equal(FALSE, $p['PJSIP/102']['registered'], 'PJSIP 102 without contacts is unregistered');
     check_equal(TRUE, $st['iptrunks']['PJSIP/trunk1']['registered'], 'PJSIP trunk with NonQualified static contact is up');
     check_equal('sip.provider.example', $st['iptrunks']['PJSIP/trunk1']['ip'], 'PJSIP trunk host');
+    // outbound-registration trunk without a qualified contact (Asterisk 24)
+    check_equal(TRUE, $st['iptrunks']['PJSIP/trunk2']['registered'], 'PJSIP trunk registered by its outbound registration');
+    check_equal('sip2.provider.example', $st['iptrunks']['PJSIP/trunk2']['ip'], 'outbound registration server host');
 
     $a100 = isset($p['PJSIP/100']['active']['PJSIP/100-00000001']) ? $p['PJSIP/100']['active']['PJSIP/100-00000001'] : NULL;
     check(!is_null($a100), 'active channel of 100 from CoreShowChannel');
@@ -115,6 +119,12 @@ guarded('ContactStatus', function () use ($status, $asterisk) {
     check_equal(NULL, $st['phones']['PJSIP/100']['ip'], 'ContactStatus Removed clears IP');
     check_equal(TRUE, $st['phones']['PJSIP/102']['registered'], 'ContactStatus Created/Reachable registers 102');
     check_equal('192.168.1.77', $st['phones']['PJSIP/102']['ip'], 'ContactStatus IP for 102');
+});
+
+guarded('Registry (PJSIP outbound registration)', function () use ($status, $asterisk) {
+    $st = pump($status, $asterisk, 'events_registry.ami');
+    check_equal(FALSE, $st['iptrunks']['PJSIP/trunk2']['registered'], 'rejected outbound registration: trunk down');
+    check_equal(NULL, $st['iptrunks']['PJSIP/trunk2']['ip'], 'no address while unregistered');
 });
 
 guarded('BridgeEnter/BridgeLeave', function () use ($status, $asterisk) {

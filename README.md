@@ -78,3 +78,5 @@ GPLv2 or Later
 ### jQuery 3 (noviembre 2026)
 
 Requiere `issabel-framework >= 5.0.0-11` (jQuery 3.7.1, jQuery UI 1.14.2). Ember 1.5.1 parchado para arrancar con jQuery 3; se eliminó la copia de jQuery 1.8.3 y las APIs obsoletas.
+- AMI: cada acción lleva un `ActionID` y espera su propia respuesta; una respuesta tardía ya no se toma como la de la acción siguiente.
+- Troncales PJSIP que registran contra un proveedor: el panel muestra el estado de ese registro saliente (antes aparecían sin estado si no tenían un contacto calificado).

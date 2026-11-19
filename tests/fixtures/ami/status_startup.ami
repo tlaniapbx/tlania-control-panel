@@ -1,6 +1,6 @@
 # Asterisk 24 replies, in order, to the actions paloControlPanelStatus sends at
 # startup: MailboxCount x3, Command "module show like chan_dahdi",
-# PJSIPShowContacts, IAXpeerlist, CoreShowChannels, QueueStatus,
+# PJSIPShowContacts, PJSIPShowRegistrationsOutbound, IAXpeerlist, CoreShowChannels, QueueStatus,
 # ConfbridgeListRooms, ParkedCalls, ConfbridgeList 700. Each "#> Action"
 # section is sent only after the client sends that action.
 #> MailboxCount
@@ -134,6 +134,30 @@ Event: ContactListComplete
 ActionID: {ACTIONID}
 EventList: Complete
 ListItems: 4
+
+#> PJSIPShowRegistrationsOutbound
+Response: Success
+ActionID: {ACTIONID}
+EventList: start
+Message: Following are Events for each Outbound registration
+
+Event: OutboundRegistrationDetail
+ActionID: {ACTIONID}
+ObjectType: registration
+ObjectName: trunk2
+ServerUri: sip:sip2.provider.example:5060
+ClientUri: sip:4401@sip2.provider.example
+Endpoint: trunk2
+Line: yes
+Status: Registered
+NextReg: 3550
+
+Event: OutboundRegistrationDetailComplete
+ActionID: {ACTIONID}
+EventList: Complete
+ListItems: 1
+Registered: 1
+NotRegistered: 0
 
 #> IAXpeerlist
 Response: Success

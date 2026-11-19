@@ -18,6 +18,7 @@ class AGI_AsteriskManager2 extends AGI_AsteriskManager
     private $_rxbuffer = '';
     private $_listaEventos = array();   // Eventos pendientes por procesar
     private $_responses = array();      // Respuestas recibidas aún no consumidas (FIFO)
+    private $_actionSeq = 0;            // Sequence of the ActionIDs this connection assigns
     private $_debug = FALSE;
     private $_listCollect = NULL;       // Recolección en curso de list_request()
     private $_listSeq = 0;
@@ -236,7 +237,13 @@ class AGI_AsteriskManager2 extends AGI_AsteriskManager
     // Implementación de send_request para compatibilidad con phpagi-asmanager
     function send_request($action, $parameters=array(), $retry=true)
     {
-        $req = $this->_buildRequest($action, is_array($parameters) ? $parameters : array());
+        /* Every action carries an ActionID and waits for the response with
+         * that ActionID: a reply that arrives after its wait timed out can no
+         * longer be taken as the answer to the next action. */
+        if (!is_array($parameters)) $parameters = array();
+        if (!isset($parameters['ActionID']) || (string)$parameters['ActionID'] === '')
+            $parameters['ActionID'] = 'issabelpanel-'.getmypid().'-'.(++$this->_actionSeq);
+        $req = $this->_buildRequest($action, $parameters);
         if (is_null($req)) {
             $this->log("ERR: rejected AMI action $action: invalid header name or CR/LF in value");
             return array(
@@ -248,15 +255,20 @@ class AGI_AsteriskManager2 extends AGI_AsteriskManager
 
         $this->_txbuffer .= $req;
         $this->debug($req);
-        return $this->wait_response();
+        return $this->wait_response(false, false, $parameters['ActionID']);
     }
 
     // Implementación de wait_response para compatibilidad con phpagi-asmanager
-    function wait_response($allow_timeout = false, $return_on_event = false)
+    function wait_response($allow_timeout = false, $return_on_event = false, $actionid = NULL)
     {
         $fLimite = microtime(TRUE) + $this->responseTimeout;
         // Also flush the pending request even if its reply is already queued
-        while (!is_null($this->socket) && (count($this->_responses) <= 0 || strlen($this->_txbuffer) > 0)) {
+        while (TRUE) {
+            if (strlen($this->_txbuffer) <= 0) {
+                $r = $this->_takeResponse($actionid);
+                if (!is_null($r)) return $r;
+            }
+            if (is_null($this->socket)) break;
             if (microtime(TRUE) > $fLimite) {
                 $this->log("ERR: timeout waiting for AMI response");
                 return NULL;
@@ -265,8 +277,21 @@ class AGI_AsteriskManager2 extends AGI_AsteriskManager
                 usleep(100000);
             }
         }
-        if (count($this->_responses) > 0) return array_shift($this->_responses);
         $this->log("ERR: conexión AMI cerrada mientras se esperaba respuesta.");
+        return NULL;
+    }
+
+    /* Queued response for $actionid: a response with another ActionID is a
+     * late reply of an action whose wait already timed out and is dropped;
+     * a response without ActionID is taken in order. */
+    private function _takeResponse($actionid)
+    {
+        while (count($this->_responses) > 0) {
+            $r = array_shift($this->_responses);
+            if (is_null($actionid) || !isset($r['ActionID']) || (string)$r['ActionID'] === (string)$actionid)
+                return $r;
+            $this->log("WARN: dropped late AMI response for ActionID ".$r['ActionID']);
+        }
         return NULL;
     }
 
@@ -444,6 +469,11 @@ class AGI_AsteriskManager2 extends AGI_AsteriskManager
     function PJSIPShowContacts($actionid = NULL)
     {
         return $this->send_request('PJSIPShowContacts', $this->_withActionID(array(), $actionid));
+    }
+
+    function PJSIPShowRegistrationsOutbound($actionid = NULL)
+    {
+        return $this->send_request('PJSIPShowRegistrationsOutbound', $this->_withActionID(array(), $actionid));
     }
 
     function IAXpeerlist($actionid = NULL)

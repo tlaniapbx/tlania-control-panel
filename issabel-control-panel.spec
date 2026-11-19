@@ -3,7 +3,7 @@
 Summary: Issabel Operator Panel (real-time PBX control panel)
 Name: issabel-control-panel
 Version: 5.0.0
-Release: 4
+Release: 5
 License: GPL
 Group:   Applications/System
 Source0: %{name}-%{version}.tar.gz
@@ -74,6 +74,13 @@ fi
 /usr/share/issabel/module_installer/%{name}-%{version}-%{release}
 
 %changelog
+* Thu Nov 19 2026 Issabel modernization <noreply@localhost> - 5.0.0-5
+- AMI: every action carries an ActionID and waits for its own response; a
+  reply that arrives after its wait timed out no longer answers the next
+  action.
+- PJSIP trunks that register to a provider show their outbound registration
+  state (PJSIPShowRegistrationsOutbound at startup, Registry events).
+
 * Wed Nov 18 2026 Issabel modernization <noreply@issabel.invalid> - 5.0.0-4
 - jQuery 3: control_panel: Ember 1.5.1 guarded for jQuery 3, $.browser hack
   removed, JSON.parse, Array.isArray, pagehide instead of unload; unused

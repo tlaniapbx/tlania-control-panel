@@ -59,6 +59,7 @@ class paloControlPanelStatus extends paloInterfaceSSE
 
     // PJSIP contacts: endpoint => array(uri => status)
     private $_pjsipContacts = array();
+    private $_pjsipOutReg = array();     // endpoint => server URI + outbound registration state
 
     // Conference rooms with parties found by ConfbridgeListRooms
     private $_confRoomsToList = array();
@@ -430,6 +431,10 @@ class paloControlPanelStatus extends paloInterfaceSSE
         // Registro y dirección de extensiones y troncales PJSIP
         $this->_startEnum($this->_ami->PJSIPShowContacts($this->_actionid));
 
+        // Troncales PJSIP que registran contra un proveedor: a menudo sin
+        // contacto calificado, su estado es el del registro saliente
+        $this->_startEnum($this->_ami->PJSIPShowRegistrationsOutbound($this->_actionid));
+
         // Extensiones y troncales IAX2
         $this->_startEnum($this->_ami->IAXpeerlist($this->_actionid));
 
@@ -598,10 +603,49 @@ class paloControlPanelStatus extends paloInterfaceSSE
                 break;
             }
         }
+        // outbound registration of a trunk (no qualified contact needed)
+        if (!$registered && isset($this->_pjsipOutReg[$endpoint]) && $this->_pjsipOutReg[$endpoint]['registered']) {
+            $registered = TRUE;
+            $ip = $this->_uriHost($this->_pjsipOutReg[$endpoint]['server']);
+        }
         if ($objinfo['registered'] !== $registered || $objinfo['ip'] !== $ip) {
             $objinfo['registered'] = $registered;
             $objinfo['ip'] = $ip;
             $this->_bModified = TRUE;
+        }
+    }
+
+    // Evento de enumeración de PJSIPShowRegistrationsOutbound
+    function msg_OutboundRegistrationDetail($sEvent, $params, $sServer, $iPort)
+    {
+        $this->_dumpevent($sEvent, $params);
+        if (!$this->_isEnumEvent($params)) return;
+        $endpoint = (isset($params['Endpoint']) && trim($params['Endpoint']) !== '')
+            ? trim($params['Endpoint']) : (isset($params['ObjectName']) ? trim($params['ObjectName']) : '');
+        if ($endpoint === '' || !isset($params['ServerUri'])) return;
+        $this->_pjsipOutReg[$endpoint] = array(
+            'server'        =>  $params['ServerUri'],
+            'registered'    =>  (isset($params['Status']) && $params['Status'] === 'Registered'),
+        );
+        $this->_refreshPJSIPEndpoint($endpoint);
+    }
+
+    function msg_OutboundRegistrationDetailComplete($sEvent, $params, $sServer, $iPort)
+    {
+        $this->_dumpevent($sEvent, $params);
+        $this->_enumComplete($params);
+    }
+
+    // Cambio de estado de un registro saliente (PJSIP: Domain = server_uri)
+    function msg_Registry($sEvent, $params, $sServer, $iPort)
+    {
+        $this->_dumpevent($sEvent, $params);
+        if (!isset($params['ChannelType'], $params['Domain'], $params['Status'])
+            || $params['ChannelType'] !== 'PJSIP') return;
+        foreach ($this->_pjsipOutReg as $endpoint => $reg) {
+            if ($reg['server'] !== $params['Domain']) continue;
+            $this->_pjsipOutReg[$endpoint]['registered'] = ($params['Status'] === 'Registered');
+            $this->_refreshPJSIPEndpoint($endpoint);
         }
     }
 

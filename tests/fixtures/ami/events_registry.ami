@@ -1,0 +1,8 @@
+# trunk2's outbound registration is rejected by the provider
+Event: Registry
+Privilege: system,all
+ChannelType: PJSIP
+Username: sip:4401@sip2.provider.example
+Domain: sip:sip2.provider.example:5060
+Status: Rejected
+
