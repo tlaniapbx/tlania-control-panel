@@ -1,2 +1,2 @@
-# tests/packaging_test.sh: node --check on the panel JavaScript
+# tests/packaging_test.sh: node --check sobre el JavaScript del panel
 nodejs
