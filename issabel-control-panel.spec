@@ -74,29 +74,29 @@ fi
 /usr/share/issabel/module_installer/%{name}-%{version}-%{release}
 
 %changelog
-* Thu Nov 19 2026 Issabel modernization <noreply@localhost> - 5.0.0-5
+* Thu Nov 19 2026 Evert Daniel Romero Garrido <taniapbx@gmail.com> - 5.0.0-5
 - AMI: every action carries an ActionID and waits for its own response; a
   reply that arrives after its wait timed out no longer answers the next
   action.
 - PJSIP trunks that register to a provider show their outbound registration
   state (PJSIPShowRegistrationsOutbound at startup, Registry events).
 
-* Wed Nov 18 2026 Issabel modernization <noreply@issabel.invalid> - 5.0.0-4
+* Wed Nov 18 2026 Evert Daniel Romero Garrido <taniapbx@gmail.com> - 5.0.0-4
 - jQuery 3: control_panel: Ember 1.5.1 guarded for jQuery 3, $.browser hack
   removed, JSON.parse, Array.isArray, pagehide instead of unload; unused
   jQuery 1.8.3 removed.
 - Requires issabel-framework >= 5.0.0-11 (jQuery 3.7.1, jQuery UI 1.14.2).
 
-* Mon Nov 16 2026 Issabel modernization <noreply@issabel.invalid> - 5.0.0-3
+* Mon Nov 16 2026 Evert Daniel Romero Garrido <taniapbx@gmail.com> - 5.0.0-3
 - Requires issabel-framework 5.0.0-8 (php-fpm flushes the SSE stream live);
   no notice from passing a temporary to paloACL.
 
-* Mon Nov 16 2026 Issabel modernization <noreply@issabel.invalid> - 5.0.0-2
+* Mon Nov 16 2026 Evert Daniel Romero Garrido <taniapbx@gmail.com> - 5.0.0-2
 - Queue members on load (QueueStatus sends Name/Location); panel
   descriptions without braces (Handlebars templates); HEAD no longer runs
   the event stream; Operator grant only on first install.
 
-* Mon Nov 16 2026 Issabel modernization <noreply@issabel.invalid> - 5.0.0-1
+* Mon Nov 16 2026 Evert Daniel Romero Garrido <taniapbx@gmail.com> - 5.0.0-1
 - First package of the Operator Panel (removed from issabel-pbx upstream),
   ported to AlmaLinux 10, PHP 8.5 and Asterisk 24: own menu entry under
   PBX, installer runs as asterisk and grants the Operator group; the
