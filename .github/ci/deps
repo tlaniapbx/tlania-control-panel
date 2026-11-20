@@ -1,0 +1,2 @@
+# tests/packaging_test.sh: node --check on the panel JavaScript
+nodejs
