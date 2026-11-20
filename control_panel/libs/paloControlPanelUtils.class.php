@@ -153,8 +153,8 @@ class paloControlPanelUtils
     }
     
     /**
-     * AMI connection used by the call actions. Tests may inject an already
-     * connected AGI_AsteriskManager2 through setAMI().
+     * Conexión AMI usada por las acciones de llamada. Las pruebas pueden inyectar un
+     * AGI_AsteriskManager2 ya conectado mediante setAMI().
      */
     private $_ami = NULL;
 
@@ -163,7 +163,7 @@ class paloControlPanelUtils
         $this->_ami = $ami;
     }
 
-    // Open (or reuse the injected) AMI connection; NULL and errMsg on failure
+    // Abre (o reutiliza la inyectada) la conexión AMI; NULL y errMsg si falla
     private function _openAMI()
     {
         if (!is_null($this->_ami)) return $this->_ami;
@@ -181,7 +181,7 @@ class paloControlPanelUtils
         if ($ami !== $this->_ami) $ami->disconnect();
     }
 
-    // Dial extensions, feature codes: digits, # and * only
+    // Extensiones de marcación, códigos de función: solo dígitos, # y *
     private static function _validDialable($s)
     {
         return is_string($s) && preg_match('/^[0-9#*]+$/D', $s) === 1;
@@ -299,12 +299,12 @@ class paloControlPanelUtils
     }
 
     /**
-     * Reset the statistics (calls answered/abandoned, hold time) of a queue
-     * through the AMI QueueReset action.
+     * Reinicia las estadísticas (llamadas atendidas/abandonadas, tiempo en espera) de una cola
+     * mediante la acción AMI QueueReset.
      *
-     * @param   string  $queue  Queue name (issabelPBX queue extension)
+     * @param   string  $queue  Nombre de la cola (extensión de cola de issabelPBX)
      *
-     * @return  bool    TRUE on success, FALSE on error (see errMsg)
+     * @return  bool    TRUE si tuvo éxito, FALSE si hubo un error (véase errMsg)
      */
     function resetQueueStats($queue)
     {
@@ -327,14 +327,14 @@ class paloControlPanelUtils
     }
 
     /**
-     * Queue statistics and members from the AMI QueueStatus action
-     * (QueueParams + QueueMember events), in the shape the operator panel
-     * shows: list of array('Queue', 'Completed', 'Abandoned', 'Members' =>
-     * list of array('Name', 'Location', 'Status', 'Paused')), members sorted
-     * by numeric Location. Location is the extension part of the member
-     * interface (PJSIP/101 -> 101, Local/101@from-queue/n -> 101).
+     * Estadísticas y miembros de colas de la acción AMI QueueStatus
+     * (eventos QueueParams + QueueMember), en la forma que muestra el
+     * panel de operadora: lista de array('Queue', 'Completed', 'Abandoned', 'Members' =>
+     * lista de array('Name', 'Location', 'Status', 'Paused')), con miembros ordenados
+     * por Location numérico. Location es la parte de extensión de la interfaz
+     * del miembro (PJSIP/101 -> 101, Local/101@from-queue/n -> 101).
      *
-     * @return  mixed   list of queues, or NULL on error (see errMsg)
+     * @return  mixed   lista de colas, o NULL ante un error (véase errMsg)
      */
     function getQueueStats()
     {
@@ -384,7 +384,7 @@ class paloControlPanelUtils
         return array_values($queues);
     }
 
-    // Extension part of a queue member interface
+    // Parte de extensión de la interfaz de un miembro de cola
     private static function _memberLocation($interface)
     {
         $regs = NULL;

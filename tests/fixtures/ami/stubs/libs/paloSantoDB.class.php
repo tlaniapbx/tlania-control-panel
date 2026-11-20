@@ -1,7 +1,7 @@
 <?php
 /*
- * Fake paloDB: answers queries from $GLOBALS['AMI_TEST_DB'], a list of
- * array(sql substring, rows) pairs. The first matching entry wins.
+ * paloDB simulado: responde consultas desde $GLOBALS['AMI_TEST_DB'], una lista de
+ * pares array(subcadena sql, filas). Gana la primera entrada que coincida.
  */
 class paloDB
 {

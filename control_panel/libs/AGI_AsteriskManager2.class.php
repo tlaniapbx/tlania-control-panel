@@ -1,9 +1,9 @@
 <?php
 /*
- * Non-blocking AMI client used by the operator panel. It extends the
- * phpagi-asmanager class shipped by issabelPBX, but implements its own
- * socket handling, packet parser and the AMI actions the panel uses, so
- * that the behaviour does not depend on the parent implementation.
+ * Cliente AMI no bloqueante usado por el panel de operadora. Extiende la
+ * clase phpagi-asmanager incluida con issabelPBX, pero implementa su propio
+ * manejo de sockets, analizador de paquetes y las acciones AMI que usa el panel, de modo
+ * que el comportamiento no dependa de la implementación del padre.
  */
 if (!class_exists('AGI_AsteriskManager', FALSE) &&
     file_exists('/var/lib/asterisk/agi-bin/phpagi-asmanager.php')) {
@@ -18,12 +18,12 @@ class AGI_AsteriskManager2 extends AGI_AsteriskManager
     private $_rxbuffer = '';
     private $_listaEventos = array();   // Eventos pendientes por procesar
     private $_responses = array();      // Respuestas recibidas aún no consumidas (FIFO)
-    private $_actionSeq = 0;            // Sequence of the ActionIDs this connection assigns
+    private $_actionSeq = 0;            // Secuencia de los ActionID que asigna esta conexión
     private $_debug = FALSE;
     private $_listCollect = NULL;       // Recolección en curso de list_request()
     private $_listSeq = 0;
 
-    // Seconds to wait for the Response of an action before giving up
+    // Segundos de espera de la Response de una acción antes de rendirse
     public $responseTimeout = 10;
 
     private function debug($s)
@@ -136,13 +136,13 @@ class AGI_AsteriskManager2 extends AGI_AsteriskManager
     }
 
     /**
-     * Split the read buffer into complete AMI packets. Complete packets are
-     * removed from $sDatos; a trailing incomplete packet stays in the buffer.
+     * Divide el búfer de lectura en paquetes AMI completos. Los paquetes completos se
+     * quitan de $sDatos; un paquete final incompleto permanece en el búfer.
      *
-     * Command output arrives (Asterisk >= 14) as "Output: <line>" headers and
-     * is collected in $paquete['data'], with Response set to 'Follows' for
-     * compatibility with phpagi-asmanager callers. The legacy "Response:
-     * Follows ... --END COMMAND--" form is also accepted.
+     * La salida de comandos llega (Asterisk >= 14) como cabeceras "Output: <línea>" y
+     * se recopila en $paquete['data'], con Response establecido en 'Follows' por
+     * compatibilidad con los llamadores de phpagi-asmanager. También se acepta la forma antigua "Response:
+     * Follows ... --END COMMAND--".
      */
     private function encontrarPaquetes(&$sDatos)
     {
@@ -214,9 +214,9 @@ class AGI_AsteriskManager2 extends AGI_AsteriskManager
     }
 
     /**
-     * Build the wire form of an AMI action. Returns NULL if the action name
-     * or any header name/value contains CR, LF or NUL (header injection) or a
-     * header name is not a token.
+     * Construye la forma de red de una acción AMI. Devuelve NULL si el nombre de la acción
+     * o cualquier nombre o valor de cabecera contiene CR, LF o NUL (inyección de cabeceras) o si el
+     * nombre de una cabecera no es un token.
      */
     private function _buildRequest($action, $parameters)
     {
@@ -237,9 +237,9 @@ class AGI_AsteriskManager2 extends AGI_AsteriskManager
     // Implementación de send_request para compatibilidad con phpagi-asmanager
     function send_request($action, $parameters=array(), $retry=true)
     {
-        /* Every action carries an ActionID and waits for the response with
-         * that ActionID: a reply that arrives after its wait timed out can no
-         * longer be taken as the answer to the next action. */
+        /* Cada acción lleva un ActionID y espera la respuesta con
+         * ese ActionID: una respuesta que llega después de agotarse su espera ya no
+         * puede tomarse como la respuesta de la acción siguiente. */
         if (!is_array($parameters)) $parameters = array();
         if (!isset($parameters['ActionID']) || (string)$parameters['ActionID'] === '')
             $parameters['ActionID'] = 'issabelpanel-'.getmypid().'-'.(++$this->_actionSeq);
@@ -262,7 +262,7 @@ class AGI_AsteriskManager2 extends AGI_AsteriskManager
     function wait_response($allow_timeout = false, $return_on_event = false, $actionid = NULL)
     {
         $fLimite = microtime(TRUE) + $this->responseTimeout;
-        // Also flush the pending request even if its reply is already queued
+        // También se vacía la petición pendiente aunque su respuesta ya esté en cola
         while (TRUE) {
             if (strlen($this->_txbuffer) <= 0) {
                 $r = $this->_takeResponse($actionid);
@@ -281,9 +281,9 @@ class AGI_AsteriskManager2 extends AGI_AsteriskManager
         return NULL;
     }
 
-    /* Queued response for $actionid: a response with another ActionID is a
-     * late reply of an action whose wait already timed out and is dropped;
-     * a response without ActionID is taken in order. */
+    /* Respuesta en cola para $actionid: una respuesta con otro ActionID es una
+     * respuesta tardía de una acción cuya espera ya expiró y se descarta;
+     * una respuesta sin ActionID se toma en orden. */
     private function _takeResponse($actionid)
     {
         while (count($this->_responses) > 0) {
@@ -345,11 +345,11 @@ class AGI_AsteriskManager2 extends AGI_AsteriskManager
     }
 
     /**
-     * Send a list action (one answered with "EventList: start", a series of
-     * events and a final $completeEvent) and collect its events. Returns the
-     * list of event packets (without the completion event) or NULL if the
-     * action failed, the connection closed or the list did not complete in
-     * time.
+     * Envía una acción de lista (una respondida con "EventList: start", una serie de
+     * eventos y un $completeEvent final) y recopila sus eventos. Devuelve la
+     * lista de paquetes de eventos (sin el evento de finalización) o NULL si la
+     * acción falló, la conexión se cerró o la lista no se completó en
+     * tiempo.
      */
     function list_request($action, $parameters, $completeEvent)
     {
@@ -441,7 +441,7 @@ class AGI_AsteriskManager2 extends AGI_AsteriskManager
         return $this->send_request('MailboxCount', $this->_withActionID(array('Mailbox' => $mailbox), $actionid));
     }
 
-    // Value of an AstDB key, or FALSE if it does not exist
+    // Valor de una clave de AstDB, o FALSE si no existe
     function database_get($family, $key)
     {
         $r = $this->Command('database get '.str_replace(' ', '/', $family).' '.str_replace(' ', '/', $key));
@@ -454,7 +454,7 @@ class AGI_AsteriskManager2 extends AGI_AsteriskManager
         return trim($s);
     }
 
-    // TRUE if the named Asterisk module is loaded
+    // TRUE si el módulo de Asterisk indicado está cargado
     function mod_loaded($mod)
     {
         $r = $this->Command("module show like $mod");
@@ -486,7 +486,7 @@ class AGI_AsteriskManager2 extends AGI_AsteriskManager
         return $this->send_request('QueueStatus', $this->_withActionID(array(), $actionid));
     }
 
-    // Reset the statistics of one queue
+    // Reinicia las estadísticas de una cola
     function QueueReset($queue, $actionid = NULL)
     {
         return $this->send_request('QueueReset', $this->_withActionID(array('Queue' => $queue), $actionid));

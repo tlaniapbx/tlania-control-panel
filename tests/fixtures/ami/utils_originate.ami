@@ -1,4 +1,4 @@
-# callExtension('100', '200'): AstDB lookups through Command, then Originate
+# callExtension('100', '200'): búsquedas en AstDB mediante Command, luego Originate
 #> Command
 Response: Success
 Message: Command output follows

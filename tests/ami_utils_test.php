@@ -1,16 +1,16 @@
 <?php
 /*
- * paloControlPanelUtils call actions against recorded Asterisk 24 AMI
- * replies: Originate argument mapping (CallerID in the CallerID header),
- * missing dial string, hangup exact channel match, resetQueueStats()
- * validation and QueueReset, getQueueStats() from QueueStatus.
+ * Acciones de llamada de paloControlPanelUtils contra respuestas AMI grabadas de Asterisk 24:
+ * mapeo de argumentos de Originate (CallerID en la cabecera CallerID),
+ * cadena de marcación ausente, coincidencia exacta de canal en colgar, validación de resetQueueStats()
+ * y QueueReset, getQueueStats() a partir de QueueStatus.
  *
- * Run: php tests/ami_utils_test.php
+ * Ejecutar: php tests/ami_utils_test.php
  */
 require __DIR__.'/fixtures/ami/harness.php';
 require_once 'paloControlPanelUtils.class.php';
 
-// Utils with a scripted AMI; returns array($utils, $ami, $asteriskEnd)
+// Utils con un AMI guionado; devuelve array($utils, $ami, $asteriskEnd)
 function scripted_utils($fixture)
 {
     list($ami, $asterisk) = ami_pair('ScriptedAMI');

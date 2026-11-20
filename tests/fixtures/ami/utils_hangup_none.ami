@@ -1,4 +1,4 @@
-# hangupExtension('10') while only 100 (same prefix) has a channel
+# hangupExtension('10') mientras solo 100 (mismo prefijo) tiene un canal
 #> Command
 Response: Success
 Message: Command output follows

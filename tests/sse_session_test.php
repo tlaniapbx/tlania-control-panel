@@ -1,32 +1,32 @@
 <?php
 /*
- * Regression test for the control_panel event stream (paloServerSentEvents)
- * on PHP 8.5 under php-fpm.
+ * Prueba de regresión del flujo de eventos de control_panel (paloServerSentEvents)
+ * en PHP 8.5 bajo php-fpm.
  *
  * Covered:
- *  - The request session is closed before the monitor runs and stays
- *    unlocked while waiting for events.
- *  - A stream (SSE or long-poll) ends after a bounded time, stores the
- *    client state in the session and sends its hash as the event id.
- *  - A shutdown request (finalizarEscucha) or a logout written to the session
- *    by another request stops the stream, closing the monitor.
- *  - A closed connection (closed tab) ends the loop and closes the monitor.
- *  - The client state comes only from the session: a "clientstate" sent by
- *    the request is never used; the hash may come from Last-Event-ID.
- *  - No PHP warnings, notices or deprecations (E_ALL), no files created in
- *    the system temp dir, no fixed /tmp paths in the SSE classes.
+ *  - La sesión de la petición se cierra antes de que se ejecute el monitor y permanece
+ *    desbloqueada mientras se esperan eventos.
+ *  - Un flujo (SSE o long-poll) termina tras un tiempo acotado, guarda el
+ *    estado del cliente en la sesión y envía su hash como id del evento.
+ *  - Una petición de apagado (finalizarEscucha) o un cierre de sesión escrito en la sesión
+ *    por otra petición detiene el flujo y cierra el monitor.
+ *  - Una conexión cerrada (pestaña cerrada) termina el bucle y cierra el monitor.
+ *  - El estado del cliente proviene solo de la sesión: un "clientstate" enviado por
+ *    la petición nunca se usa; el hash puede venir de Last-Event-ID.
+ *  - Sin advertencias, avisos ni deprecaciones de PHP (E_ALL), sin archivos creados en
+ *    el directorio temporal del sistema, sin rutas /tmp fijas en las clases SSE.
  *
- * Every scenario runs in its own PHP process (one request each), with the
- * output going straight to stdout as under php-fpm (output_buffering=0), a
- * real PHP session backed by an in-memory save handler, and a fake status
- * source instead of Asterisk. Services_JSON comes from the framework checkout
- * next to this repository when present.
+ * Cada escenario se ejecuta en su propio proceso PHP (una petición cada uno), con la
+ * salida yendo directamente a stdout como bajo php-fpm (output_buffering=0), una
+ * sesión PHP real respaldada por un save handler en memoria, y una fuente de estado simulada
+ * en lugar de Asterisk. Services_JSON proviene de la copia del framework
+ * junto a este repositorio cuando está presente.
  *
- * Usage: php tests/sse_session_test.php
- *        PANEL_REPO=<other checkout> php tests/sse_session_test.php
- * Prints one PASS/FAIL line per assertion; exits 1 when any assertion fails.
- * Scratch state lives in a fresh directory under the system temp dir,
- * removed at exit.
+ * Uso: php tests/sse_session_test.php
+ *        PANEL_REPO=<otra copia> php tests/sse_session_test.php
+ * Imprime una línea PASS/FAIL por aserción; termina con 1 cuando alguna aserción falla.
+ * El estado temporal vive en un directorio nuevo bajo el directorio temporal del sistema,
+ * eliminado al salir.
  */
 
 const SSE_SID = 'ssetestsession0123456789ab';
@@ -45,13 +45,13 @@ $libs = "$repo/control_panel/libs";
 $framework = dirname(dirname(__DIR__)).'/framework/framework/html';
 $scratch = rtrim(sys_get_temp_dir(), '/').'/panel-sse-'.bin2hex(random_bytes(6));
 mkdir($scratch, 0700);
-mkdir("$scratch/tmp", 0700);           // sys_temp_dir of every request
+mkdir("$scratch/tmp", 0700);           // sys_temp_dir de cada petición
 mkdir("$scratch/fakelibs/libs", 0700, TRUE);
 register_shutdown_function(function () use ($scratch) {
     exec('rm -rf '.escapeshellarg($scratch));
 });
 
-// Framework stand-ins, found through include_path as libs/*.php
+// Sustitutos del framework, encontrados mediante include_path como libs/*.php
 file_put_contents("$scratch/fakelibs/libs/misc.lib.php", '<?php
 if (!function_exists("getParameter")) {
     function getParameter($p) {
@@ -77,9 +77,9 @@ function check($name, $ok, $detail = '')
 }
 
 /**
- * Run one scenario as its own request. $closeAfter: close the stdout pipe
- * once that string was received (browser tab closed). Returns
- * array(stdout, observations or NULL, killed).
+ * Ejecuta un escenario como su propia petición. $closeAfter: cierra la tubería de stdout
+ * una vez recibida esa cadena (pestaña del navegador cerrada). Devuelve
+ * array(stdout, observaciones o NULL, terminado).
  */
 function run_request($scenario, $timeout = 15, $closeAfter = NULL)
 {
@@ -158,7 +158,7 @@ function common_checks($name, $o, $killed)
     return TRUE;
 }
 
-// Bounded SSE stream with events
+// Flujo SSE acotado con eventos
 list($out, $o, $killed) = run_request('bounded_sse');
 if (common_checks('bounded SSE stream', $o, $killed)) {
     check('bounded SSE stream: ends after the configured time', $o['elapsed'] >= 1.5 && $o['elapsed'] < 4,
@@ -181,7 +181,7 @@ if (common_checks('bounded SSE stream', $o, $killed)) {
         && $o['store'][SSE_MODULE]['estadoCliente'] === $o['final_state'], json_encode($o['store']));
 }
 
-// Bounded long-poll request without events
+// Petición long-poll acotada sin eventos
 list($out, $o, $killed) = run_request('bounded_poll');
 if (common_checks('bounded long-poll', $o, $killed)) {
     check('bounded long-poll: answers after the configured time', $o['elapsed'] >= 1 && $o['elapsed'] < 4,
@@ -193,7 +193,7 @@ if (common_checks('bounded long-poll', $o, $killed)) {
     check('bounded long-poll: monitor shut down', $o['shutdown'] === 1, json_encode($o));
 }
 
-// Shutdown request from another request (pbxStatusShutdown)
+// Petición de apagado desde otra petición (pbxStatusShutdown)
 list($out, $o, $killed) = run_request('shutdown_flag');
 if (common_checks('shutdown request', $o, $killed)) {
     check('shutdown request: stream stops at once', $o['elapsed'] < 4, 'elapsed '.$o['elapsed']);
@@ -205,7 +205,7 @@ if (common_checks('shutdown request', $o, $killed)) {
         !empty($o['store'][SSE_MODULE]['finalizarEscucha']), json_encode($o['store']));
 }
 
-// Logout from another request (session data destroyed)
+// Cierre de sesión desde otra petición (datos de sesión destruidos)
 list($out, $o, $killed) = run_request('logout');
 if (common_checks('logout', $o, $killed)) {
     check('logout: stream stops at once', $o['elapsed'] < 4, 'elapsed '.$o['elapsed']);
@@ -216,14 +216,14 @@ if (common_checks('logout', $o, $killed)) {
     check('logout: no client state written back', $o['store'] === array(), json_encode($o['store']));
 }
 
-// Browser tab closed: the stdout pipe is closed after the first bytes
+// Pestaña del navegador cerrada: la tubería de stdout se cierra tras los primeros bytes
 list($out, $o, $killed) = run_request('closed_tab', 15, "retry: 1\n");
 if (common_checks('closed tab', $o, $killed)) {
     check('closed tab: loop ends soon after the connection closed', $o['elapsed'] < 4, 'elapsed '.$o['elapsed']);
     check('closed tab: monitor shut down (AMI closed)', $o['shutdown'] === 1, json_encode($o));
 }
 
-// Client state sent by the request
+// Estado del cliente enviado por la petición
 list($out, $o, $killed) = run_request('forged_nohash', 10);
 if (common_checks('forged state without hash', $o, $killed)) {
     check('forged state without hash: never reaches the monitor', count($o['seen']) == 0, json_encode($o['seen']));
@@ -240,7 +240,7 @@ if (common_checks('wrong hash', $o, $killed)) {
         count($o['seen']) == 0 && strpos($out, 'mismatch') !== FALSE, $out);
 }
 
-// EventSource reconnection: original URL hash, last event id in the header
+// Reconexión de EventSource: hash de la URL original, último id de evento en la cabecera
 list($out, $o, $killed) = run_request('reconnect', 10);
 if (common_checks('EventSource reconnect', $o, $killed)) {
     check('EventSource reconnect: Last-Event-ID accepted, monitor gets the session state',
@@ -248,7 +248,7 @@ if (common_checks('EventSource reconnect', $o, $killed)) {
         $out.' '.json_encode($o['seen']));
 }
 
-// Static: no fixed /tmp paths, no debug files
+// Estático: sin rutas /tmp fijas, sin archivos de depuración
 foreach (array('paloServerSentEvents.class.php', 'paloInterfaceSSE.class.php') as $f) {
     $src = (string)@file_get_contents("$libs/$f");
     check("$f: no fixed /tmp path or debug file", $src !== '' && strpos($src, '/tmp') === FALSE
@@ -311,14 +311,14 @@ function sse_child($scenario)
         $config['keep'] = FALSE;
         break;
     case 'reconnect':
-        $_GET['clientstatehash'] = md5(serialize(array()));   // hash of the page load
+        $_GET['clientstatehash'] = md5(serialize(array()));   // hash de la carga de la página
         $_SERVER['HTTP_LAST_EVENT_ID'] = $hash;
         $config['keep'] = FALSE;
         break;
     }
     $GLOBALS['obs']['session_state'] = $state;
 
-    // Session as the framework index.php leaves it before the module runs
+    // Sesión tal como la deja el index.php del framework antes de ejecutar el módulo
     MemSessionHandler::$data[SSE_SID] = serialize(array(
         'issabel_user' => 'admin',
         SSE_MODULE => array('estadoCliente' => $state, 'estadoClienteHash' => $hash, 'finalizarEscucha' => FALSE),
@@ -357,7 +357,7 @@ function sse_child_setup()
         public function destroy(string $id): bool { unset(self::$data[$id]); return TRUE; }
         public function gc(int $max_lifetime): int|false { return 0; }
 
-        // Change the stored session as another request (index.php) would
+        // Cambia la sesión almacenada como lo haría otra petición (index.php)
         static function modify(callable $fn)
         {
             $s = (isset(self::$data[SSE_SID]) && self::$data[SSE_SID] !== '') ? unserialize(self::$data[SSE_SID]) : array();
@@ -372,7 +372,7 @@ function sse_child_setup()
         }
     }
 
-    // Status source standing in for paloControlPanelStatus (no Asterisk)
+    // Fuente de estado que sustituye a paloControlPanelStatus (sin Asterisk)
     class FakeStatusSource extends paloInterfaceSSE
     {
         private $_cfg;

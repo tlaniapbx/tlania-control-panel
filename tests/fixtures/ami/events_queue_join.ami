@@ -1,4 +1,4 @@
-# An incoming trunk call enters queue 8000
+# Una llamada entrante de troncal entra en la cola 8000
 Event: QueueCallerJoin
 Privilege: agent,all
 Channel: PJSIP/trunk1-0000000a

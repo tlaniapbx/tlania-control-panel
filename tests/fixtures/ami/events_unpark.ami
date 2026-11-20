@@ -1,4 +1,4 @@
-# The parked call is retrieved from space 71
+# La llamada aparcada se recupera del espacio 71
 Event: UnParkedCall
 Privilege: call,all
 ParkeeChannel: PJSIP/trunk1-00000002

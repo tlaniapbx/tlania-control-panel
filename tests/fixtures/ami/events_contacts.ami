@@ -1,4 +1,4 @@
-# 100 loses its only contact, 102 registers over IPv4 and gets qualified
+# 100 pierde su único contacto, 102 se registra por IPv4 y queda calificado
 Event: ContactStatus
 Privilege: system,all
 URI: sip:100@192.168.1.50:5062;ob

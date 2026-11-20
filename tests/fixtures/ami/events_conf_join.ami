@@ -1,4 +1,4 @@
-# 101 joins conference room 700
+# 101 se une a la sala de conferencia 700
 Event: ConfbridgeJoin
 Privilege: call,all
 Conference: 700

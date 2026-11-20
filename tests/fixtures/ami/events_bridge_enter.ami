@@ -1,4 +1,4 @@
-# 101 calls 102: two new channels that end up in one simple_bridge
+# 101 llama a 102: dos canales nuevos que terminan en un simple_bridge
 Event: Newchannel
 Privilege: call,all
 Channel: PJSIP/101-00000005

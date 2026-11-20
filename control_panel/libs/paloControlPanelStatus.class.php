@@ -29,12 +29,12 @@ require_once 'paloInterfaceSSE.class.php';
 require_once 'libs/paloSantoTrunk.class.php';
 
 /*
- * Panel state built from the issabelPBX database and kept up to date from
- * Asterisk 22/24 AMI events:
- *  - startup: PJSIPShowContacts, IAXpeerlist, CoreShowChannels, QueueStatus,
+ * Estado del panel construido a partir de la base de datos de issabelPBX y mantenido al día con
+ * eventos AMI de Asterisk 22/24:
+ *  - arranque: PJSIPShowContacts, IAXpeerlist, CoreShowChannels, QueueStatus,
  *    ConfbridgeListRooms + ConfbridgeList, ParkedCalls, DAHDIShowChannels
- *    (only when chan_dahdi is loaded).
- *  - runtime: ContactStatus, Newchannel/Newstate/Newexten/NewCallerid/
+ *    (solo cuando chan_dahdi está cargado).
+ *  - ejecución: ContactStatus, Newchannel/Newstate/Newexten/NewCallerid/
  *    NewConnectedLine/Hangup, BridgeEnter/BridgeLeave/BridgeDestroy,
  *    QueueCallerJoin/QueueCallerLeave/QueueMember*, ConfbridgeJoin/
  *    ConfbridgeLeave/ConfbridgeEnd, ParkedCall/UnParkedCall/ParkedCallTimeOut/
@@ -54,23 +54,23 @@ class paloControlPanelStatus extends paloInterfaceSSE
     private $_debug = FALSE;
     private $_dahdiLoaded = FALSE;
 
-    // Two-party bridges: BridgeUniqueid => array(channel => TRUE)
+    // Puentes de dos partes: BridgeUniqueid => array(channel => TRUE)
     private $_bridges = array();
 
-    // PJSIP contacts: endpoint => array(uri => status)
+    // Contactos PJSIP: endpoint => array(uri => estado)
     private $_pjsipContacts = array();
-    private $_pjsipOutReg = array();     // endpoint => server URI + outbound registration state
+    private $_pjsipOutReg = array();     // endpoint => URI del servidor + estado del registro saliente
 
-    // Conference rooms with parties found by ConfbridgeListRooms
+    // Salas de conferencia con participantes encontrados por ConfbridgeListRooms
     private $_confRoomsToList = array();
 
-    // Maximum seconds to wait for a startup enumeration to complete
+    // Máximo de segundos de espera para que termine una enumeración de arranque
     public $enumTimeout = 15;
 
     /**
-     * Open the database and AMI connections. The optional arguments exist
-     * for tests: an already connected AGI_AsteriskManager2 and paloDB-like
-     * objects for the issabelPBX and panel databases.
+     * Abre las conexiones a la base de datos y a AMI. Los argumentos opcionales existen
+     * para las pruebas: un AGI_AsteriskManager2 ya conectado y objetos tipo paloDB
+     * para las bases de datos de issabelPBX y del panel.
      */
     function __construct($ami = NULL, $db = NULL, $dbConfig = NULL)
     {
@@ -229,9 +229,9 @@ class paloControlPanelStatus extends paloInterfaceSSE
     }
 
     /**
-     * Current internal panel state (phones, iptrunks, conferences,
-     * parkinglots, queues, dahdi). Read-only view used by tests and
-     * diagnostics.
+     * Estado interno actual del panel (phones, iptrunks, conferences,
+     * parkinglots, queues, dahdi). Vista de solo lectura usada por las pruebas y
+     * diagnóstico.
      */
     function getInternalState()
     {
@@ -405,7 +405,7 @@ class paloControlPanelStatus extends paloInterfaceSSE
         }
     }
 
-    // Start one list action; counts it as pending if Asterisk accepted it
+    // Inicia una acción de lista; la cuenta como pendiente si Asterisk la aceptó
     private function _startEnum($r)
     {
         if (is_array($r) && isset($r['Response']) && $r['Response'] == 'Success')
@@ -559,7 +559,7 @@ class paloControlPanelStatus extends paloInterfaceSSE
         return is_null($chaninfo) ? NULL : $chaninfo['Since'];
     }
 
-    // Seconds from a "HH:MM:SS" or plain seconds duration, or NULL
+    // Segundos de una duración "HH:MM:SS" o de segundos simples, o NULL
     private function _parseDuration($s)
     {
         $regs = NULL;
@@ -573,7 +573,7 @@ class paloControlPanelStatus extends paloInterfaceSSE
 
     /**************************** PJSIP / IAX2 ********************************/
 
-    // Host (IPv4, IPv6 without brackets, or name) of a SIP URI
+    // Host (IPv4, IPv6 sin corchetes, o nombre) de una URI SIP
     private function _uriHost($uri)
     {
         $regs = NULL;
@@ -603,7 +603,7 @@ class paloControlPanelStatus extends paloInterfaceSSE
                 break;
             }
         }
-        // outbound registration of a trunk (no qualified contact needed)
+        // registro saliente de una troncal (no se necesita un contacto calificado)
         if (!$registered && isset($this->_pjsipOutReg[$endpoint]) && $this->_pjsipOutReg[$endpoint]['registered']) {
             $registered = TRUE;
             $ip = $this->_uriHost($this->_pjsipOutReg[$endpoint]['server']);
@@ -1049,8 +1049,8 @@ class paloControlPanelStatus extends paloInterfaceSSE
     function msg_QueueMember($sEvent, $params, $sServer, $iPort)
     {
         $this->_dumpevent($sEvent, $params);
-        // QueueStatus' QueueMember event sends Name/Location (app_queue.c),
-        // while QueueMemberStatus/Added/Removed send MemberName/Interface
+        // El evento QueueMember de QueueStatus envía Name/Location (app_queue.c),
+        // mientras que QueueMemberStatus/Added/Removed envían MemberName/Interface
         if (!isset($params['Interface']) && isset($params['Location']))
             $params['Interface'] = $params['Location'];
         if (!isset($params['MemberName']) && isset($params['Name']))

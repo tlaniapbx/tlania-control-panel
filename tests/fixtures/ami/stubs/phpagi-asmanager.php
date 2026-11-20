@@ -1,9 +1,9 @@
 <?php
 /*
- * Minimal stand-in for the AGI_AsteriskManager base class shipped by
- * issabelPBX (agi-bin/phpagi-asmanager.php). AGI_AsteriskManager2 implements
- * the socket handling and every AMI action the panel uses, so tests only
- * need the properties and the logger of the parent.
+ * Sustituto mínimo de la clase base AGI_AsteriskManager incluida con
+ * issabelPBX (agi-bin/phpagi-asmanager.php). AGI_AsteriskManager2 implementa
+ * el manejo de sockets y cada acción AMI que usa el panel, de modo que las pruebas solo
+ * necesitan las propiedades y el logger del padre.
  */
 class AGI_AsteriskManager
 {

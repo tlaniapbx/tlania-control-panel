@@ -1,4 +1,4 @@
-# hangupExtension('10'): channels of 100 and 10 are up; only PJSIP/10-* matches
+# hangupExtension('10'): los canales de 100 y 10 están activos; solo coincide PJSIP/10-*
 #> Command
 Response: Success
 Message: Command output follows

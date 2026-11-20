@@ -1,8 +1,8 @@
-# Asterisk 24 replies, in order, to the actions paloControlPanelStatus sends at
-# startup: MailboxCount x3, Command "module show like chan_dahdi",
+# Asterisk 24 responde, en orden, a las acciones que paloControlPanelStatus envía al
+# arrancar: MailboxCount x3, Command "module show like chan_dahdi",
 # PJSIPShowContacts, PJSIPShowRegistrationsOutbound, IAXpeerlist, CoreShowChannels, QueueStatus,
-# ConfbridgeListRooms, ParkedCalls, ConfbridgeList 700. Each "#> Action"
-# section is sent only after the client sends that action.
+# ConfbridgeListRooms, ParkedCalls, ConfbridgeList 700. Cada sección "#> Action"
+# se envía solo después de que el cliente envía esa acción.
 #> MailboxCount
 Response: Success
 ActionID: {ACTIONID}

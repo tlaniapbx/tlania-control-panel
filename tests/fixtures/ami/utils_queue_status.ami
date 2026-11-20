@@ -1,5 +1,5 @@
-# getQueueStats(): QueueStatus list with the default queue, a Local/ member,
-# a PJSIP member and an Agent/ member (dropped)
+# getQueueStats(): lista de QueueStatus con la cola por defecto, un miembro Local/,
+# un miembro PJSIP y un miembro Agent/ (descartado)
 #> QueueStatus
 Response: Success
 ActionID: {ACTIONID}

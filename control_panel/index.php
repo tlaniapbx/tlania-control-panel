@@ -24,11 +24,11 @@
   $Id: index.php,v 1.1 2007/01/09 23:49:36 alex Exp $
 */
 
-/* Session key of the CSRF token; also the POST field that carries it. */
+/* Clave de sesión del token CSRF; también es el campo POST que lo lleva. */
 if (!defined('CONTROL_PANEL_CSRF_KEY')) define('CONTROL_PANEL_CSRF_KEY', 'control_panel_csrf');
 
-/* Areas the front-end expects in the area table (Area4..Area9 are not in the
- * control_panel_design schema shipped by issabel-pbx). */
+/* Áreas que el front-end espera en la tabla area (Area4..Area9 no están en el
+ * esquema control_panel_design que incluye issabel-pbx). */
 if (!defined('CONTROL_PANEL_MAX_AREA')) define('CONTROL_PANEL_MAX_AREA', 9);
 
 function _moduleContent(&$smarty, $module_name)
@@ -41,7 +41,7 @@ function _moduleContent(&$smarty, $module_name)
     global $arrConfModule;
     $arrConf = array_merge($arrConf,$arrConfModule);
 
-    //folder path for custom templates
+    //ruta de la carpeta de plantillas personalizadas
     $base_dir = dirname($_SERVER['SCRIPT_FILENAME']);
     $templates_dir = (isset($arrConf['templates_dir']))?$arrConf['templates_dir']:'themes';
     $local_templates_dir = "$base_dir/modules/$module_name/".$templates_dir.'/'.$arrConf['theme'];
@@ -54,8 +54,8 @@ function _moduleContent(&$smarty, $module_name)
     if (is_null($action))
         return handleHTML_mainReport($smarty, $module_name, $local_templates_dir);
 
-    // Method, CSRF token and module privilege are checked before any handler
-    // (and any AMI or database library) runs.
+    // El método, el token CSRF y el privilegio del módulo se verifican antes de cualquier manejador
+    // (y de cualquier biblioteca de AMI o de base de datos).
     $denied = controlPanelCheckRequest($action, $method,
         controlPanelCsrfFromRequest(),
         function ($privilege) use ($module_name) {
@@ -70,8 +70,8 @@ function _moduleContent(&$smarty, $module_name)
 }
 
 /**
- * Actions of this module. GET actions only read; every POST action requires
- * the CSRF token and, when listed, the module privilege (menu.xml).
+ * Acciones de este módulo. Las acciones GET solo leen; toda acción POST requiere
+ * el token CSRF y, cuando se indica, el privilegio del módulo (menu.xml).
  */
 function controlPanelActions()
 {
@@ -89,7 +89,7 @@ function controlPanelActions()
     );
 }
 
-/* Requested action: from the POST body on POST, from the query string otherwise. */
+/* Acción solicitada: del cuerpo POST en peticiones POST, de la query string en las demás. */
 function controlPanelRequestAction($method)
 {
     $src = ($method == 'POST') ? $_POST : $_GET;
@@ -99,14 +99,14 @@ function controlPanelRequestAction($method)
 }
 
 /**
- * Checks an action request.
+ * Verifica una petición de acción.
  *
- * @param string    $action         requested action
- * @param string    $method         HTTP method (upper case)
- * @param mixed     $csrfToken      token sent by the client, or NULL
- * @param callable  $hasPrivilege   function (string $privilege): bool
+ * @param string    $action         acción solicitada
+ * @param string    $method         método HTTP (mayúsculas)
+ * @param mixed     $csrfToken      token enviado por el cliente, o NULL
+ * @param callable  $hasPrivilege   función (string $privilege): bool
  *
- * @return array|null   NULL when allowed, else array(HTTP status, message)
+ * @return array|null   NULL cuando se permite; si no, array(estado HTTP, mensaje)
  */
 function controlPanelCheckRequest($action, $method, $csrfToken, $hasPrivilege)
 {
@@ -123,7 +123,7 @@ function controlPanelCheckRequest($action, $method, $csrfToken, $hasPrivilege)
     return NULL;
 }
 
-/* Per-session token that every POST action must send back. */
+/* Token por sesión que toda acción POST debe devolver. */
 function controlPanelCsrfToken()
 {
     if (!isset($_SESSION[CONTROL_PANEL_CSRF_KEY]) || !is_string($_SESSION[CONTROL_PANEL_CSRF_KEY])
@@ -141,7 +141,7 @@ function controlPanelCsrfValid($token)
         && hash_equals($_SESSION[CONTROL_PANEL_CSRF_KEY], $token);
 }
 
-/* Token sent by the request: POST field control_panel_csrf or header X-CSRF-Token. */
+/* Token enviado por la petición: campo POST control_panel_csrf o cabecera X-CSRF-Token. */
 function controlPanelCsrfFromRequest()
 {
     if (isset($_POST[CONTROL_PANEL_CSRF_KEY]) && is_string($_POST[CONTROL_PANEL_CSRF_KEY]))
@@ -151,7 +151,7 @@ function controlPanelCsrfFromRequest()
     return NULL;
 }
 
-/* Module privilege (menu.xml) of the logged-in user. */
+/* Privilegio del módulo (menu.xml) del usuario autenticado. */
 function controlPanelHasPrivilege($module_name, $privilege)
 {
     global $arrConf;
@@ -159,42 +159,42 @@ function controlPanelHasPrivilege($module_name, $privilege)
     $user = (isset($_SESSION['issabel_user']) && is_string($_SESSION['issabel_user']))
         ? $_SESSION['issabel_user'] : '';
     if ($user === '') return FALSE;
-    // paloACL::__construct takes the DB by reference: pass a variable
+    // paloACL::__construct recibe la DB por referencia: pasar una variable
     $pDBACL = new paloDB($arrConf['issabel_dsn']['acl']);
     $pACL = new paloACL($pDBACL);
     return (bool)$pACL->hasModulePrivilege($user, $module_name, $privilege);
 }
 
-/* Value of a POST parameter if it is a string matching $regexp, else NULL. */
+/* Valor de un parámetro POST si es una cadena que coincide con $regexp; si no, NULL. */
 function controlPanelPostParam($name, $regexp)
 {
     if (!isset($_POST[$name]) || !is_string($_POST[$name])) return NULL;
     return (preg_match($regexp, $_POST[$name]) === 1) ? $_POST[$name] : NULL;
 }
 
-/* Queue name accepted by resetQueueStats. */
+/* Nombre de cola aceptado por resetQueueStats. */
 function controlPanelValidQueue($queue)
 {
     return is_string($queue) && preg_match('/^[A-Za-z0-9_-]{1,64}$/D', $queue) === 1;
 }
 
-/* Panel name: Extension, Area1, Queues... */
+/* Nombre del panel: Extension, Area1, Queues... */
 function controlPanelValidPanel($panel)
 {
     return is_string($panel) && preg_match('/^[A-Za-z0-9]{1,32}$/D', $panel) === 1;
 }
 
-/* Panel description: printable text, no markup-relevant control characters. */
+/* Descripción del panel: texto imprimible, sin caracteres de control relevantes para el marcado. */
 function controlPanelValidDescription($description)
 {
-    // 1-100 UTF-8 characters (invalid UTF-8 does not match with /u); no
-    // braces: the description is placed in a text/x-handlebars template, where
-    // HTML escaping does not stop "{{...}}" from being compiled
+    // 1-100 caracteres UTF-8 (un UTF-8 inválido no coincide con /u); sin
+    // llaves: la descripción se coloca en una plantilla text/x-handlebars, donde
+    // el escape HTML no impide que "{{...}}" se compile
     return is_string($description)
         && preg_match('/^[^\x00-\x1F\x7F{}]{1,100}$/uD', $description) === 1;
 }
 
-/* JSON for a <script> block: no </script>, quotes or & can break out of it. */
+/* JSON para un bloque <script>: ni </script>, ni comillas ni & pueden escapar de él. */
 function controlPanelJSForScript($value)
 {
     return json_encode($value,
@@ -276,7 +276,7 @@ function handleHTML_mainReport($smarty, $module_name, $local_templates_dir)
             'CSRF_TOKEN'            =>  controlPanelCsrfToken(),
         )),
     ));
-    // Panel descriptions are user-editable: escape them for the HTML template.
+    // Las descripciones del panel son editables por el usuario: se escapan para la plantilla HTML.
     foreach ($areaProp as $k => $tupla) {
         $smarty->assign('AREA_DESCR_'.strtoupper($k),
             htmlspecialchars((string)$tupla['description'], ENT_QUOTES, 'UTF-8'));
@@ -301,7 +301,7 @@ function handleJSON_pbxStatusShutdown($smarty, $module_name, $local_templates_di
     return controlPanelResult(TRUE, NULL);
 }
 
-/* Queue statistics (answered, abandoned, members) read through AMI QueueStatus. */
+/* Estadísticas de colas (atendidas, abandonadas, miembros) leídas mediante AMI QueueStatus. */
 function handleJSON_queueStats($smarty, $module_name, $local_templates_dir)
 {
     $pUtils = controlPanelUtils($module_name);
@@ -320,7 +320,7 @@ function handleJSON_queueStats($smarty, $module_name, $local_templates_dir)
     ));
 }
 
-/* Reset the statistics of one queue (AMI QueueReset). */
+/* Reinicia las estadísticas de una cola (AMI QueueReset). */
 function handleJSON_resetQueueStats($smarty, $module_name, $local_templates_dir)
 {
     $queue = isset($_POST['queue']) ? $_POST['queue'] : NULL;
@@ -427,12 +427,12 @@ function modificarReferenciasLibreriasJS($smarty, $module_name)
 }
 
 /**
- * Adds the areas Area1..Area9 that are missing from the area table
- * (control_panel_design ships Area1..Area3 only). Idempotent.
+ * Agrega las áreas Area1..Area9 que faltan en la tabla area
+ * (control_panel_design incluye solo Area1..Area3). Idempotente.
  *
- * @param string $dsn   paloDB DSN of control_panel_design.db
+ * @param string $dsn   DSN de paloDB de control_panel_design.db
  *
- * @return bool TRUE on success
+ * @return bool TRUE si tuvo éxito
  */
 function checkAreas($dsn)
 {

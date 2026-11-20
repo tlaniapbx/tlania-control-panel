@@ -1,17 +1,17 @@
 <?php
 /*
- * setup/installer.php test: the RPM %post grant of the Operator Panel to the
- * Operator group, against a fake acl.db (PDO SQLite).
+ * Prueba de setup/installer.php: la concesión del Panel de Operadora al grupo
+ * Operator en el %post del RPM, contra un acl.db simulado (PDO SQLite).
  *
- * Covered: menu access (acl_group_permission) and the module privileges
- * callcontrol/editlayout (acl_module_group_permissions) granted to Operator
- * only, idempotent on a second run, no-op without an Operator group, notice
- * and exit 0 without acl.db, exit 1 on a broken acl.db, refuses root.
+ * Cubierto: acceso al menú (acl_group_permission) y los privilegios de módulo
+ * callcontrol/editlayout (acl_module_group_permissions) concedidos solo a
+ * Operator, idempotente en una segunda ejecución, sin efecto sin un grupo Operator, aviso
+ * y salida 0 sin acl.db, salida 1 con un acl.db dañado, rechaza root.
  *
- * Usage: php tests/web_installer_test.php
- *        CP_REPO=<other checkout> php tests/web_installer_test.php
- * Exits 1 when any assertion fails. Scratch files live in a fresh directory
- * under the system temp dir and are removed at exit.
+ * Uso: php tests/web_installer_test.php
+ *        CP_REPO=<otra copia> php tests/web_installer_test.php
+ * Termina con 1 cuando alguna aserción falla. Los archivos temporales viven en un directorio nuevo
+ * bajo el directorio temporal del sistema y se eliminan al salir.
  */
 
 error_reporting(E_ALL);
@@ -35,7 +35,7 @@ register_shutdown_function(function () use ($scratch) {
     rmdir($scratch);
 });
 
-/* Run the installer on $dir; returns array(exit status, output). */
+/* Ejecuta el instalador en $dir; devuelve array(estado de salida, salida). */
 function runInstaller($installer, $dir)
 {
     $out = array(); $rc = 0;
@@ -43,7 +43,7 @@ function runInstaller($installer, $dir)
     return array($rc, implode("\n", $out));
 }
 
-/* acl.db with the framework tables the installer touches. */
+/* acl.db con las tablas del framework que toca el instalador. */
 function makeAclDB($dir, $withOperator = TRUE)
 {
     mkdir($dir, 0700);
@@ -59,7 +59,7 @@ function makeAclDB($dir, $withOperator = TRUE)
     $db->exec("INSERT INTO acl_group VALUES (1, 'administrator', ''), (3, 'extension', '')");
     if ($withOperator) $db->exec("INSERT INTO acl_group VALUES (2, 'Operator', '')");
     $db->exec("INSERT INTO acl_resource VALUES (10, 'voicemail', ''), (20, 'control_panel', '')");
-    // What issabel-menumerge leaves: administrator access and privileges
+    // Lo que deja issabel-menumerge: acceso de administrador y privilegios
     $db->exec("INSERT INTO acl_group_permission (id_action, id_group, id_resource) VALUES (1, 1, 20), (1, 2, 10)");
     $db->exec("INSERT INTO acl_module_privileges VALUES (5, 20, 'callcontrol', ''), (6, 20, 'editlayout', ''), ".
         "(7, 10, 'reportany', '')");

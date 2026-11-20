@@ -1,4 +1,4 @@
-# callExtension('555', '200') for an extension without DEVICE/555/dial
+# callExtension('555', '200') para una extensión sin DEVICE/555/dial
 #> Command
 Response: Success
 Message: Command output follows

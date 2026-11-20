@@ -1,35 +1,35 @@
 <?php
 /*
- * Web entry point test for the Operator Panel module (control_panel/index.php).
+ * Prueba del punto de entrada web del módulo Panel de Operadora (control_panel/index.php).
  *
  * Covered:
- *  - every POST action refuses a missing or wrong CSRF token (403) and GET
- *    (405) before its handler runs; read actions refuse POST;
- *  - per-action module privileges (callcontrol, editlayout) from menu.xml;
- *  - resetQueueStats validates the queue name and calls
- *    paloControlPanelUtils::resetQueueStats(); queueStats returns
+ *  - toda acción POST rechaza un token CSRF ausente o incorrecto (403) y GET
+ *    (405) antes de que se ejecute su manejador; las acciones de lectura rechazan POST;
+ *  - privilegios de módulo por acción (callcontrol, editlayout) desde menu.xml;
+ *  - resetQueueStats valida el nombre de la cola y llama a
+ *    paloControlPanelUtils::resetQueueStats(); queueStats devuelve
  *    paloControlPanelUtils::getQueueStats();
- *  - libs/utilities.php and libs/config.php are gone;
- *  - main page: CSRF token in VAR_INIT, JSON safe inside <script>, panel
- *    descriptions HTML-escaped;
- *  - checkAreas() adds Area1..Area9 once through paloDB (PDO SQLite).
+ *  - libs/utilities.php y libs/config.php ya no existen;
+ *  - página principal: token CSRF en VAR_INIT, JSON seguro dentro de <script>, descripciones
+ *    del panel escapadas para HTML;
+ *  - checkAreas() agrega Area1..Area9 una sola vez mediante paloDB (PDO SQLite).
  *
- * The module libraries (paloControlPanelUtils, paloServerSentEvents...) are
- * replaced by fakes in a scratch tree; paloDB comes from the framework
- * checkout next to this repository. No Issabel, Asterisk or database
- * installation is needed.
+ * Las bibliotecas del módulo (paloControlPanelUtils, paloServerSentEvents...) se
+ * reemplazan por simulaciones en un árbol temporal; paloDB proviene de la copia del framework
+ * junto a este repositorio. No se necesita instalación de Issabel, Asterisk ni de base
+ * de datos.
  *
- * Usage: php tests/web_actions_test.php
- *        CP_REPO=<other checkout> php tests/web_actions_test.php   (test another tree)
- *        CP_FRAMEWORK=<framework html dir> php tests/web_actions_test.php
- * Prints one PASS/FAIL line per assertion; exits 1 when any assertion fails.
- * Scratch files live in a fresh directory under the system temp dir and are
- * removed at exit.
+ * Uso: php tests/web_actions_test.php
+ *        CP_REPO=<otra copia> php tests/web_actions_test.php   (probar otro árbol)
+ *        CP_FRAMEWORK=<directorio html del framework> php tests/web_actions_test.php
+ * Imprime una línea PASS/FAIL por aserción; termina con 1 cuando alguna aserción falla.
+ * Los archivos temporales viven en un directorio nuevo bajo el directorio temporal del sistema y se
+ * eliminan al salir.
  */
 
 error_reporting(E_ALL);
-// Keep the report buffered: on the CLI, output sends the headers and freezes
-// http_response_code(), which the checks below read.
+// Mantiene el reporte en búfer: en la CLI, la salida envía las cabeceras y congela
+// http_response_code(), que leen las verificaciones siguientes.
 ob_start();
 $php_messages = array();
 set_error_handler(function ($errno, $errstr, $errfile, $errline) {
@@ -52,7 +52,7 @@ function check($name, $ok, $detail = '')
     if (!$ok) $failures++;
 }
 
-/* Run one group of checks; an uncaught error fails the group, not the run. */
+/* Ejecuta un grupo de verificaciones; un error no capturado hace fallar el grupo, no la ejecución. */
 function section($name, callable $fn)
 {
     $GLOBALS['php_messages'] = array();
@@ -73,7 +73,7 @@ function rrmdir($dir)
     rmdir($dir);
 }
 
-/* ---- scratch tree: modules/control_panel with fake libraries ---- */
+/* ---- árbol temporal: modules/control_panel con bibliotecas simuladas ---- */
 $scratch = sys_get_temp_dir().'/cp_web_test_'.bin2hex(random_bytes(6));
 mkdir("$scratch/modules/control_panel/libs", 0700, TRUE);
 mkdir("$scratch/modules/control_panel/configs", 0700, TRUE);
@@ -118,11 +118,11 @@ class paloControlPanelUtils
 PHP
 );
 foreach ($fakeLibs as $f => $src) file_put_contents("$scratch/modules/control_panel/libs/$f", $src);
-// The original index.php loads the framework JSON class at file level.
+// El index.php original carga la clase JSON del framework a nivel de archivo.
 file_put_contents("$scratch/libs/paloSantoJSON.class.php",
     '<?php class Services_JSON { function encode($v) { return json_encode($v); } }');
 
-/* ---- framework fakes ---- */
+/* ---- simulaciones del framework ---- */
 require_once "$framework/libs/paloSantoDB.class.php";
 function _tr($s) { return $s; }
 function load_language_module($m) { }
@@ -160,8 +160,8 @@ chdir($scratch);
 set_include_path($scratch.PATH_SEPARATOR.get_include_path());
 require_once "$module/index.php";
 
-/* Run _moduleContent() for one request; returns HTTP status, raw output,
- * decoded JSON and the calls the fake libraries recorded. */
+/* Ejecuta _moduleContent() para una petición; devuelve el estado HTTP, la salida cruda,
+ * el JSON decodificado y las llamadas que registraron las bibliotecas simuladas. */
 function request($method, $get, $post = array(), $headerToken = NULL, $smarty = NULL)
 {
     global $TOKEN;
@@ -275,11 +275,11 @@ section('read actions', function () use ($TOKEN) {
         && in_array(array('sse_handle'), $r['calls'], TRUE), json_encode($r['calls']));
     $r = request('POST', array(), array('action' => 'pbxStatus', 'control_panel_csrf' => $TOKEN));
     check('pbxStatus: POST is 405', $r['code'] == 405);
-    // verifier: HEAD used to run the SSE stream (a worker for up to 120 s)
+    // verificador: se usó HEAD para ejecutar el flujo SSE (un worker durante hasta 120 s)
     $r = request('HEAD', array('action' => 'pbxStatus'));
     check('pbxStatus: HEAD is 405 and does not stream', $r['code'] == 405
         && !in_array(array('sse_handle'), $r['calls'], TRUE), json_encode($r['calls']));
-    // verifier: "{{" in a description is compiled by Handlebars
+    // verificador: "{{" en una descripción es compilado por Handlebars
     check('description with Handlebars braces refused', !controlPanelValidDescription('{{view App.X}}')
         && !controlPanelValidDescription('a}b') && controlPanelValidDescription('Front desk (2)'));
 
@@ -375,7 +375,7 @@ section('main page', function () use ($scratch, $TOKEN) {
     check('Handlebars loads before Ember', strpos($smarty->vars['HEADER_MODULES'], 'handlebars')
         < strpos($smarty->vars['HEADER_MODULES'], 'ember-'));
 
-    $smarty = new FakeSmarty();     // framework assigned no JS lists
+    $smarty = new FakeSmarty();     // el framework no asignó listas JS
     request('GET', array(), array(), NULL, $smarty);
     check('main page works without HEADER_* template variables', $smarty->fetched !== NULL);
 });
@@ -402,8 +402,8 @@ section('checkAreas', function () use ($scratch) {
         json_encode($row));
 });
 
-// live run: paloACL::__construct(&$pDB) with a temporary logged a notice on
-// every privilege-checked POST
+// ejecución real: paloACL::__construct(&$pDB) con un temporal registraba un aviso en
+// cada POST con verificación de privilegio
 check('index.php passes paloACL a DB variable, not a temporary',
     !preg_match('/new\s+paloACL\s*\(\s*new\b/', file_get_contents(dirname(__DIR__).'/control_panel/index.php')));
 

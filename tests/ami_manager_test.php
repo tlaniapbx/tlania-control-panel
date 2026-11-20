@@ -1,11 +1,11 @@
 <?php
 /*
- * AGI_AsteriskManager2 on PHP 8: CR/LF header injection rejected before
- * anything is written, array callbacks dispatched (no function_exists()
- * TypeError), Asterisk >= 14 Command output parsed, packets split across
- * reads, responses consumed in order, bounded wait for a response.
+ * AGI_AsteriskManager2 en PHP 8: inyección de cabeceras CR/LF rechazada antes de que
+ * se escriba nada, callbacks de arreglo despachados (sin TypeError de function_exists()),
+ * salida de Command de Asterisk >= 14 analizada, paquetes divididos entre
+ * lecturas, respuestas consumidas en orden, espera acotada de una respuesta.
  *
- * Run: php tests/ami_manager_test.php
+ * Ejecutar: php tests/ami_manager_test.php
  */
 require __DIR__.'/fixtures/ami/harness.php';
 
@@ -59,7 +59,7 @@ guarded('packet split across reads', function () {
 
 guarded('Command output and response order', function () {
     list($ami, $ast) = ami_pair();
-    // Two replies already queued: each action consumes one, in order
+    // Dos respuestas ya en cola: cada acción consume una, en orden
     asterisk_write($ast,
         "Response: Success\r\nMessage: Command output follows\r\nOutput: Value: PJSIP/100\r\n\r\n".
         "Response: Success\r\nMessage: Command output follows\r\nOutput: line one\r\nOutput: \r\nOutput: line three\r\n\r\n");
@@ -87,7 +87,7 @@ guarded('bounded wait', function () {
 guarded('late reply never answers the next action', function () {
     list($ami, $ast) = ami_pair();
     $ami->responseTimeout = 1;
-    // first action times out; its reply arrives late
+    // la primera acción agota su espera; su respuesta llega tarde
     check_equal(NULL, $ami->send_request('Ping'), 'first action times out');
     $sent = parse_actions(asterisk_read($ast));
     $id1 = $sent[0]['ActionID'] ?? '';
@@ -99,7 +99,7 @@ guarded('late reply never answers the next action', function () {
     check_equal('reply of the second action', $r['Message'] ?? NULL, 'the second action gets its own reply, not the late one');
     $sent = parse_actions(asterisk_read($ast));
     check_equal($id2, $sent[0]['ActionID'] ?? NULL, 'ActionIDs are sequential per connection');
-    // an ActionID given by the caller is kept
+    // se conserva un ActionID dado por el llamador
     asterisk_write($ast, "Response: Success\r\nActionID: mine-7\r\nMessage: ok\r\n\r\n");
     $r = $ami->send_request('Ping', array('ActionID' => 'mine-7'));
     check_equal('ok', $r['Message'] ?? NULL, 'caller ActionID kept and matched');

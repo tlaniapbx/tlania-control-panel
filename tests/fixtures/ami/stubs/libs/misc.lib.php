@@ -1,5 +1,5 @@
 <?php
-// Test stand-ins for the framework helpers used by the panel libraries
+// Sustitutos de prueba de las funciones auxiliares del framework usadas por las bibliotecas del panel
 if (!function_exists('_tr')) {
     function _tr($s) { return $s; }
 }

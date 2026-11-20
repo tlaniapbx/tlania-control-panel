@@ -1,4 +1,4 @@
-# trunk2's outbound registration is rejected by the provider
+# el registro saliente de trunk2 es rechazado por el proveedor
 Event: Registry
 Privilege: system,all
 ChannelType: PJSIP

@@ -1,4 +1,4 @@
-# 102 hangs up: it leaves the bridge first
+# 102 cuelga: sale primero del bridge
 Event: BridgeLeave
 Privilege: call,all
 BridgeUniqueid: 5e6f7a8b-1c2d-4e3f-9a0b-c1d2e3f4a5b6

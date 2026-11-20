@@ -1,4 +1,4 @@
-# The trunk call is parked in space 71
+# La llamada de la troncal se aparca en el espacio 71
 Event: ParkedCall
 Privilege: call,all
 ParkeeChannel: PJSIP/trunk1-00000002

@@ -1,4 +1,4 @@
-# The caller leaves queue 8000 (answered or abandoned)
+# El llamante sale de la cola 8000 (atendido o abandonado)
 Event: QueueCallerLeave
 Privilege: agent,all
 Channel: PJSIP/trunk1-0000000a

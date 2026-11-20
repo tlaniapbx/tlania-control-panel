@@ -27,37 +27,37 @@ require_once 'libs/misc.lib.php';
 require_once 'libs/paloSantoJSON.class.php';
 
 /**
- * Event stream (Server-sent Events) or long-poll response for a monitor that
- * implements paloInterfaceSSE.
+ * Flujo de eventos (Server-sent Events) o respuesta long-poll para un monitor que
+ * implementa paloInterfaceSSE.
  *
- * Session handling (php-fpm, PHP 8.5): the request session is read once and
- * closed before anything is streamed, so the session lock is never held while
- * waiting for events. While streaming, the session is re-read periodically
- * with session_start(['read_and_close' => TRUE]) to notice a shutdown request
- * (finalizarEscucha) or a logout, and it is opened for writing only for the
- * instant needed to store the client state. Cookies and cache limiter headers
- * are disabled for those re-opens before the first byte is sent, so they never
- * raise "headers already sent" warnings.
+ * Manejo de sesión (php-fpm, PHP 8.5): la sesión de la petición se lee una vez y
+ * se cierra antes de transmitir nada, de modo que el bloqueo de sesión nunca se mantiene mientras se
+ * esperan eventos. Durante la transmisión, la sesión se vuelve a leer periódicamente
+ * con session_start(['read_and_close' => TRUE]) para detectar una petición de apagado
+ * (finalizarEscucha) o un cierre de sesión, y se abre para escritura solo durante el
+ * instante necesario para guardar el estado del cliente. Las cookies y las cabeceras del limitador de caché
+ * se desactivan para esas reaperturas antes de enviar el primer byte, de modo que nunca
+ * generen advertencias "headers already sent".
  *
- * The client state lives only in the session. The request carries just the
- * hash of that state (clientstatehash, or the Last-Event-ID header that the
- * browser sends back when an EventSource reconnects); a state sent by the
- * client is never used.
+ * El estado del cliente vive solo en la sesión. La petición lleva únicamente el
+ * hash de ese estado (clientstatehash, o la cabecera Last-Event-ID que el
+ * navegador reenvía cuando un EventSource se reconecta); un estado enviado por el
+ * cliente nunca se usa.
  *
- * A stream ends after a bounded time (MAX_STREAM_SECONDS) so the browser
- * reconnects and the php-fpm worker is released; a closed tab is detected by
- * periodic SSE comments and ends the loop, closing the monitor (AMI) through
- * its shutdown().
+ * Un flujo termina tras un tiempo acotado (MAX_STREAM_SECONDS) para que el navegador
+ * se reconecte y se libere el worker de php-fpm; una pestaña cerrada se detecta mediante
+ * comentarios SSE periódicos y termina el bucle, cerrando el monitor (AMI) mediante
+ * su shutdown().
  */
 class paloServerSentEvents
 {
-    // Longest time a single request keeps streaming or long-polling
+    // Tiempo máximo que una sola petición mantiene la transmisión o el long-polling
     const MAX_STREAM_SECONDS = 120;
 
-    // Interval between SSE comments that detect a closed connection
+    // Intervalo entre comentarios SSE que detectan una conexión cerrada
     const HEARTBEAT_SECONDS = 15;
 
-    // Interval between session re-reads (shutdown request, logout)
+    // Intervalo entre relecturas de la sesión (petición de apagado, cierre de sesión)
     const SESSION_CHECK_SECONDS = 1;
 
     private $_implementation;
@@ -65,14 +65,14 @@ class paloServerSentEvents
     private $_maxStreamSeconds = self::MAX_STREAM_SECONDS;
     private $_heartbeatSeconds = self::HEARTBEAT_SECONDS;
     private $_sessionCheckSeconds = self::SESSION_CHECK_SECONDS;
-    private $_sessionReopen = FALSE;    // session can be re-read after output
-    private $_sessionUser = NULL;       // authenticated user at request start
+    private $_sessionReopen = FALSE;    // la sesión puede releerse después de la salida
+    private $_sessionUser = NULL;       // usuario autenticado al inicio de la petición
     private $_lastOutput = 0;
 
     /**
-     * @param string        $module_name  key of the module state in $_SESSION
-     * @param string|object $implClass    paloInterfaceSSE implementation
-     * @param array         $options      optional limits, in seconds:
+     * @param string        $module_name  clave del estado del módulo en $_SESSION
+     * @param string|object $implClass    implementación de paloInterfaceSSE
+     * @param array         $options      límites opcionales, en segundos:
      *                                    max_seconds, heartbeat_seconds,
      *                                    session_check_seconds
      */
@@ -96,12 +96,12 @@ class paloServerSentEvents
 
     function handle()
     {
-        // A closed tab must still end the loop and run shutdown() (AMI logoff)
+        // Una pestaña cerrada debe igualmente terminar el bucle y ejecutar shutdown() (logoff de AMI)
         ignore_user_abort(TRUE);
         set_time_limit(0);
         $deadline = microtime(TRUE) + $this->_maxStreamSeconds;
 
-        // Read everything needed from the session, then release its lock
+        // Lee de la sesión todo lo necesario y luego libera su bloqueo
         $sesion = $this->_moduleSession();
         $estadoCliente = (isset($sesion['estadoCliente']) && is_array($sesion['estadoCliente']))
             ? $sesion['estadoCliente'] : NULL;
@@ -115,9 +115,9 @@ class paloServerSentEvents
         $sModoEventos = getParameter('serverevents');
         $bSSE = (!is_null($sModoEventos) && $sModoEventos);
 
-        /* Hash of the state the client holds. A reconnecting EventSource
-         * repeats its original URL, so the hash of the last event it received
-         * comes in the Last-Event-ID header instead. */
+        /* Hash del estado que tiene el cliente. Un EventSource que se reconecta
+         * repite su URL original, por lo que el hash del último evento recibido
+         * llega en cambio en la cabecera Last-Event-ID. */
         $estadoHash = getParameter('clientstatehash');
         if ($bSSE && isset($_SERVER['HTTP_LAST_EVENT_ID']) && is_string($_SERVER['HTTP_LAST_EVENT_ID'])
             && preg_match('/^[0-9a-f]{32}$/D', $_SERVER['HTTP_LAST_EVENT_ID']))
@@ -172,7 +172,7 @@ class paloServerSentEvents
                     return;
                 }
 
-                // Shutdown request, logout or state replaced by another request
+                // Petición de apagado, cierre de sesión o estado reemplazado por otra petición
                 if (microtime(TRUE) - $fUltimaRevision >= $this->_sessionCheckSeconds) {
                     $fUltimaRevision = microtime(TRUE);
                     $sMotivo = $this->_checkSession($estadoCliente);
@@ -184,7 +184,7 @@ class paloServerSentEvents
 
                 $bKeepListening = $this->_implementation->findEventStateDifferences($estadoCliente, $jsonResponse);
 
-                // SSE comment: detects a closed tab while nothing changes
+                // Comentario SSE: detecta una pestaña cerrada mientras nada cambia
                 if ($bSSE && $this->_implementation->isEmptyResponse($jsonResponse)
                     && microtime(TRUE) - $this->_lastOutput >= $this->_heartbeatSeconds)
                     $this->_printflush(": keepalive\n\n");
@@ -200,9 +200,9 @@ class paloServerSentEvents
         } while ($bSSE && $bKeepListening && connection_status() == CONNECTION_NORMAL
             && microtime(TRUE) < $deadline);
 
-        /* Reaching the deadline just ends the response: the EventSource
-         * reconnects at once (retry: 1) with the last event id, and the
-         * long-poll client issues its next request. */
+        /* Alcanzar el límite solo termina la respuesta: el EventSource
+         * se reconecta de inmediato (retry: 1) con el último id de evento, y el
+         * cliente long-poll emite su siguiente petición. */
         $this->_implementation->shutdown();
     }
 
@@ -212,9 +212,9 @@ class paloServerSentEvents
     }
 
     /**
-     * Store the client state in the session and send the response with the
-     * hash of that state. Returns FALSE when a shutdown was requested or the
-     * session is gone, in which case nothing is sent.
+     * Guarda el estado del cliente en la sesión y envía la respuesta con el
+     * hash de ese estado. Devuelve FALSE cuando se pidió un apagado o la
+     * sesión ya no existe, en cuyo caso no se envía nada.
      */
     private function _flushState($bSSE, $estadoCliente, $jsonResponse)
     {
@@ -251,7 +251,7 @@ class paloServerSentEvents
         $this->_lastOutput = microtime(TRUE);
     }
 
-    /* ------------------------------------------------------ session access */
+    /* ------------------------------------------------------ acceso a la sesión */
 
     private function _moduleSession()
     {
@@ -260,9 +260,9 @@ class paloServerSentEvents
     }
 
     /**
-     * Close the request session (writing what the caller changed) and prepare
-     * later re-opens: once output starts, session_start() may neither send a
-     * cookie nor cache headers, and its ini settings cannot change any more.
+     * Cierra la sesión de la petición (escribiendo lo que cambió el llamador) y prepara
+     * reaperturas posteriores: una vez iniciada la salida, session_start() no puede enviar ni
+     * cookie ni cabeceras de caché, y sus ajustes ini ya no pueden cambiar.
      */
     private function _releaseSession()
     {
@@ -275,8 +275,8 @@ class paloServerSentEvents
     }
 
     /**
-     * Re-read the session without locking it. Returns NULL to keep listening,
-     * or the reason ('shutdown', 'invalidated') to end the stream.
+     * Vuelve a leer la sesión sin bloquearla. Devuelve NULL para seguir escuchando,
+     * o el motivo ('shutdown', 'invalidated') para terminar el flujo.
      */
     private function _checkSession(&$estadoCliente)
     {
@@ -292,15 +292,15 @@ class paloServerSentEvents
     }
 
     /**
-     * Store the client state in the session, holding its lock only for the
-     * write. Returns the hash of the state, or NULL when a shutdown was
-     * requested or the session no longer belongs to the user.
+     * Guarda el estado del cliente en la sesión, manteniendo su bloqueo solo durante la
+     * escritura. Devuelve el hash del estado, o NULL cuando se pidió un apagado o
+     * la sesión ya no pertenece al usuario.
      */
     private function _storeState($estadoCliente)
     {
         $estadoHash = md5(serialize($estadoCliente));
         if (!$this->_sessionReopen) {
-            // No session to write to (or headers sent before handle())
+            // No hay sesión donde escribir (o se enviaron cabeceras antes de handle())
             $_SESSION[$this->_module_name]['estadoCliente'] = $estadoCliente;
             $_SESSION[$this->_module_name]['estadoClienteHash'] = $estadoHash;
             return $estadoHash;
@@ -316,7 +316,7 @@ class paloServerSentEvents
         return $estadoHash;
     }
 
-    // The session still holds the module state and the user that started it
+    // La sesión aún conserva el estado del módulo y el usuario que lo inició
     private function _sessionValid()
     {
         if (!isset($_SESSION[$this->_module_name]) || !is_array($_SESSION[$this->_module_name]))

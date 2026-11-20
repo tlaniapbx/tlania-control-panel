@@ -8,21 +8,21 @@ License: GPL
 Group:   Applications/System
 Source0: %{name}-%{version}.tar.gz
 BuildArch: noarch
-# %%post: issabel-menumerge; setup/installer.php runs as asterisk through
-# runuser/setsid (util-linux) with php-cli + PDO SQLite
+# %%post: issabel-menumerge; setup/installer.php se ejecuta como asterisk mediante
+# runuser/setsid (util-linux) con php-cli + PDO SQLite
 Requires(post): issabel-framework >= 5.0.0-11
 Requires(post): util-linux
 Requires(post): php-cli
 Requires(post): php-pdo
 Requires(preun): issabel-framework >= 5.0.0-11
 Requires: issabel-framework >= 5.0.0-11
-# control_panel_design database (setup/db) and the PBX menu (pbxconfig)
+# base de datos control_panel_design (setup/db) y el menú PBX (pbxconfig)
 Requires: issabel-pbx >= 5.0.0-6
 # /var/www/html/libs/paloSantoTrunk.class.php
 Requires: issabel-reports >= 5.0.0-4
 # AGI_AsteriskManager: /var/lib/asterisk/agi-bin/phpagi-asmanager.php
 Requires: issabelPBX >= 2.12.0
-# paloDB over PDO; php-pdo also ships pdo_sqlite
+# paloDB sobre PDO; php-pdo también incluye pdo_sqlite
 Requires: php-pdo
 
 %description
@@ -35,11 +35,11 @@ conferences and parked calls, with drag and drop call origination.
 %install
 rm -rf %{buildroot}
 
-# Web module
+# Módulo web
 mkdir -p    %{buildroot}/var/www/html/modules/
 mv control_panel %{buildroot}/var/www/html/modules/
 
-# Data the %%post scriptlet needs (menu.xml, setup/installer.php)
+# Datos que necesita el scriptlet %%post (menu.xml, setup/installer.php)
 mkdir -p    %{buildroot}/usr/share/issabel/module_installer/%{name}-%{version}-%{release}/
 mv setup/   %{buildroot}/usr/share/issabel/module_installer/%{name}-%{version}-%{release}/
 mv menu.xml %{buildroot}/usr/share/issabel/module_installer/%{name}-%{version}-%{release}/
@@ -47,12 +47,12 @@ mv menu.xml %{buildroot}/usr/share/issabel/module_installer/%{name}-%{version}-%
 %post
 pathModule="/usr/share/issabel/module_installer/%{name}-%{version}-%{release}"
 
-# Add the Operator Panel to the PBX menu.
+# Agregar el Operator Panel al menú PBX.
 issabel-menumerge "$pathModule/menu.xml"
 
-# Grant the Operator group the panel and its privileges on first install
-# only (an administrator's later revoke survives upgrades). acl.db belongs
-# to asterisk, so it runs as asterisk, without a shell, in its own session.
+# Otorgar al grupo Operator el panel y sus privilegios solo en la primera instalación
+# (una revocación posterior del administrador sobrevive a las actualizaciones). acl.db pertenece
+# a asterisk, por lo que se ejecuta como asterisk, sin shell, en su propia sesión.
 if [ $1 -eq 1 ] ; then
     if ! setsid -w runuser -u asterisk -- /usr/bin/php "$pathModule/setup/installer.php" ; then
         echo "WARNING: $pathModule/setup/installer.php reported errors" >&2

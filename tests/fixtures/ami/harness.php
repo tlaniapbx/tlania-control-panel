@@ -1,11 +1,11 @@
 <?php
 /*
- * Shared helpers for tests/ami_*_test.php. The panel libraries are loaded
- * from control_panel/libs (or from $PANEL_LIBS_DIR, used to run the same
- * tests against another revision) with framework stubs on the include path.
- * A stream_socket_pair() stands in for the AMI TCP connection: the test
- * writes recorded Asterisk 24 packets on the "asterisk" end and reads the
- * actions the client sent from it.
+ * Funciones auxiliares compartidas para tests/ami_*_test.php. Las bibliotecas del panel se cargan
+ * desde control_panel/libs (o desde $PANEL_LIBS_DIR, usado para ejecutar las mismas
+ * pruebas contra otra revisión) con simulaciones del framework en la ruta de inclusión.
+ * Un stream_socket_pair() hace las veces de la conexión TCP de AMI: la prueba
+ * escribe paquetes grabados de Asterisk 24 en el extremo "asterisk" y lee de él las
+ * acciones que envió el cliente.
  */
 error_reporting(E_ALL);
 ini_set('display_errors', 'stderr');
@@ -24,9 +24,9 @@ require_once 'libs/misc.lib.php';
 require_once 'AGI_AsteriskManager2.class.php';
 
 /*
- * AMI client whose fake Asterisk answers each action only after it is sent:
- * the next scripted section (see ami_script()) is written to the socket pair
- * right before the request goes out, as a real server would reply.
+ * Cliente AMI cuyo Asterisk simulado responde cada acción solo después de enviarla:
+ * la siguiente sección guionada (véase ami_script()) se escribe en el par de sockets
+ * justo antes de que salga la petición, como respondería un servidor real.
  */
 class ScriptedAMI extends AGI_AsteriskManager2
 {
@@ -77,7 +77,7 @@ function finish()
     exit($f == 0 ? 0 : 1);
 }
 
-// Run $fn and report an uncaught exception/error as a failed check
+// Ejecuta $fn e informa una excepción o error no capturado como verificación fallida
 function guarded($label, $fn)
 {
     try {
@@ -88,7 +88,7 @@ function guarded($label, $fn)
 }
 
 /**
- * Connected AGI_AsteriskManager2 over a socket pair. Returns
+ * AGI_AsteriskManager2 conectado sobre un par de sockets. Devuelve
  * array($ami, $asteriskEnd).
  */
 function ami_pair($class = 'AGI_AsteriskManager2')
@@ -104,20 +104,20 @@ function ami_pair($class = 'AGI_AsteriskManager2')
     return array($ami, $pair[1]);
 }
 
-// Fixture text with LF line endings turned into AMI CRLF; {NAME} placeholders replaced
+// Texto de fixture con fines de línea LF convertido a CRLF de AMI; marcadores {NAME} reemplazados
 function ami_fixture($name, $vars = array())
 {
     $s = file_get_contents(AMI_FIXTURES.'/'.$name);
     foreach ($vars as $k => $v) $s = str_replace('{'.$k.'}', $v, $s);
     $s = str_replace("\r\n", "\n", $s);
-    // Lines starting with '#' are fixture comments
+    // Las líneas que empiezan con '#' son comentarios del fixture
     $s = preg_replace('/^#.*\n/m', '', $s);
     return str_replace("\n", "\r\n", $s);
 }
 
 /**
- * Fixture split in sections introduced by "#> ActionName" lines: returns
- * array(array(action, wire text), ...) in order.
+ * Fixture dividido en secciones introducidas por líneas "#> ActionName": devuelve
+ * array(array(action, wire text), ...) en orden.
  */
 function ami_script($name, $vars = array())
 {
@@ -145,7 +145,7 @@ function asterisk_write($end, $data)
     }
 }
 
-// Everything the client has written so far
+// Todo lo que el cliente ha escrito hasta ahora
 function asterisk_read($end)
 {
     $s = '';
@@ -159,7 +159,7 @@ function asterisk_read($end)
     return $s;
 }
 
-// Actions written by the client, as arrays of headers
+// Acciones escritas por el cliente, como arreglos de cabeceras
 function parse_actions($wire)
 {
     $actions = array();

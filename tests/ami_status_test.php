@@ -1,12 +1,12 @@
 <?php
 /*
- * paloControlPanelStatus against recorded Asterisk 24 AMI traffic: startup
- * enumeration (PJSIPShowContacts, CoreShowChannels, QueueStatus,
- * ConfbridgeListRooms/ConfbridgeList, ParkedCalls) and runtime events
+ * paloControlPanelStatus contra tráfico AMI grabado de Asterisk 24: enumeración
+ * de arranque (PJSIPShowContacts, CoreShowChannels, QueueStatus,
+ * ConfbridgeListRooms/ConfbridgeList, ParkedCalls) y eventos de ejecución
  * (ContactStatus, BridgeEnter/BridgeLeave, ParkedCall/UnParkedCall,
  * ConfbridgeJoin/Leave, QueueCallerJoin/Leave).
  *
- * Run: php tests/ami_status_test.php
+ * Ejecutar: php tests/ami_status_test.php
  */
 require __DIR__.'/fixtures/ami/harness.php';
 require_once 'AGI_AsteriskManager2.class.php';
@@ -34,7 +34,7 @@ $actionid = 'paloControlPanelStatus-'.getmypid();
 
 $ami->script = ami_script('status_startup.ami', array('ACTIONID' => $actionid));
 
-// Value at $path inside $a, or 'missing' when a key does not exist (NULL kept)
+// Valor en $path dentro de $a, o 'missing' cuando una clave no existe (se conserva NULL)
 function at($a, $path)
 {
     foreach ($path as $k) {
@@ -48,7 +48,7 @@ function pump($status, $asterisk, $fixture)
 {
     global $ami;
     asterisk_write($asterisk, ami_fixture($fixture));
-    // Read and dispatch everything already written, without idle waits
+    // Lee y despacha todo lo ya escrito, sin esperas inactivas
     for ($i = 0; $i < 100; $i++) {
         if (!$ami->procesarPaquetes() && !$ami->procesarActividad(0)) break;
     }
@@ -94,7 +94,7 @@ if (is_array($st)) {
     check_equal(FALSE, $p['PJSIP/102']['registered'], 'PJSIP 102 without contacts is unregistered');
     check_equal(TRUE, $st['iptrunks']['PJSIP/trunk1']['registered'], 'PJSIP trunk with NonQualified static contact is up');
     check_equal('sip.provider.example', $st['iptrunks']['PJSIP/trunk1']['ip'], 'PJSIP trunk host');
-    // outbound-registration trunk without a qualified contact (Asterisk 24)
+    // troncal con registro saliente sin contacto calificado (Asterisk 24)
     check_equal(TRUE, $st['iptrunks']['PJSIP/trunk2']['registered'], 'PJSIP trunk registered by its outbound registration');
     check_equal('sip2.provider.example', $st['iptrunks']['PJSIP/trunk2']['ip'], 'outbound registration server host');
 
