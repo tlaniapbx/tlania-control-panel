@@ -1,7 +1,7 @@
 <?php
 /*
  * Cliente AMI no bloqueante usado por el panel de operadora. Extiende la
- * clase phpagi-asmanager incluida con issabelPBX, pero implementa su propio
+ * clase phpagi-asmanager incluida con tlaniaPBX, pero implementa su propio
  * manejo de sockets, analizador de paquetes y las acciones AMI que usa el panel, de modo
  * que el comportamiento no dependa de la implementación del padre.
  */
@@ -242,7 +242,7 @@ class AGI_AsteriskManager2 extends AGI_AsteriskManager
          * puede tomarse como la respuesta de la acción siguiente. */
         if (!is_array($parameters)) $parameters = array();
         if (!isset($parameters['ActionID']) || (string)$parameters['ActionID'] === '')
-            $parameters['ActionID'] = 'issabelpanel-'.getmypid().'-'.(++$this->_actionSeq);
+            $parameters['ActionID'] = 'tlaniapanel-'.getmypid().'-'.(++$this->_actionSeq);
         $req = $this->_buildRequest($action, $parameters);
         if (is_null($req)) {
             $this->log("ERR: rejected AMI action $action: invalid header name or CR/LF in value");

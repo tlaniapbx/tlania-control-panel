@@ -1,7 +1,7 @@
 <?php
 /*
  * Sustituto mínimo de la clase base AGI_AsteriskManager incluida con
- * issabelPBX (agi-bin/phpagi-asmanager.php). AGI_AsteriskManager2 implementa
+ * tlaniaPBX (agi-bin/phpagi-asmanager.php). AGI_AsteriskManager2 implementa
  * el manejo de sockets y cada acción AMI que usa el panel, de modo que las pruebas solo
  * necesitan las propiedades y el logger del padre.
  */

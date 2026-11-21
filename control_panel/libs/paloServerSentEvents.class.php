@@ -107,8 +107,8 @@ class paloServerSentEvents
             ? $sesion['estadoCliente'] : NULL;
         $hashSesion = (isset($sesion['estadoClienteHash']) && is_string($sesion['estadoClienteHash']))
             ? $sesion['estadoClienteHash'] : NULL;
-        $this->_sessionUser = (isset($_SESSION['issabel_user']) && is_string($_SESSION['issabel_user']))
-            ? $_SESSION['issabel_user'] : NULL;
+        $this->_sessionUser = (isset($_SESSION['tlania_user']) && is_string($_SESSION['tlania_user']))
+            ? $_SESSION['tlania_user'] : NULL;
         $this->_releaseSession();
 
         // Modo a funcionar: Long-Polling, o Server-sent Events
@@ -322,7 +322,7 @@ class paloServerSentEvents
         if (!isset($_SESSION[$this->_module_name]) || !is_array($_SESSION[$this->_module_name]))
             return FALSE;
         if (!is_null($this->_sessionUser)
-            && (!isset($_SESSION['issabel_user']) || $_SESSION['issabel_user'] !== $this->_sessionUser))
+            && (!isset($_SESSION['tlania_user']) || $_SESSION['tlania_user'] !== $this->_sessionUser))
             return FALSE;
         return TRUE;
     }

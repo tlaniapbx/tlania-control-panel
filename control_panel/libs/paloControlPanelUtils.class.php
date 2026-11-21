@@ -302,7 +302,7 @@ class paloControlPanelUtils
      * Reinicia las estadísticas (llamadas atendidas/abandonadas, tiempo en espera) de una cola
      * mediante la acción AMI QueueReset.
      *
-     * @param   string  $queue  Nombre de la cola (extensión de cola de issabelPBX)
+     * @param   string  $queue  Nombre de la cola (extensión de cola de tlaniaPBX)
      *
      * @return  bool    TRUE si tuvo éxito, FALSE si hubo un error (véase errMsg)
      */
@@ -395,7 +395,7 @@ class paloControlPanelUtils
 
     /**
      * Leer la cadena de dial para la fuente desde AstDB (DEVICE/<ext>/dial,
-     * escrito por issabelPBX, p. ej. PJSIP/100). Devuelve array(dial, cidname)
+     * escrito por tlaniaPBX, p. ej. PJSIP/100). Devuelve array(dial, cidname)
      * o FALSE con errMsg en caso de error.
      */
     private function _getDialString($ami, $source)

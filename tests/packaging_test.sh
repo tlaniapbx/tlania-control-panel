@@ -1,12 +1,12 @@
 #!/bin/bash
-# Comprobaciones estáticas de empaquetado de issabel-control-panel (Panel de Operadora) en EL10
+# Comprobaciones estáticas de empaquetado de tlania-control-panel (Panel de Operadora) en EL10
 # (AlmaLinux 10, dnf, PHP 8.5, Asterisk 24).
 # Uso: bash tests/packaging_test.sh   (desde cualquier lugar; termina con 1 ante cualquier FAIL)
 #        CP_REPO=<otra copia> bash tests/packaging_test.sh
 set -u
 
 REPO=${CP_REPO:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}
-SPEC=$REPO/issabel-control-panel.spec
+SPEC=$REPO/tlania-control-panel.spec
 INSTALLER=$REPO/setup/installer.php
 MODULE=$REPO/control_panel
 JS=$MODULE/themes/default/js/javascript.js
@@ -20,7 +20,7 @@ check() { local d=$1; shift; if "$@" >/dev/null 2>&1; then pass "$d"; else fail 
 # refute "description" command...: PASS cuando el comando falla (patrón ausente)
 refute() { local d=$1; shift; if "$@" >/dev/null 2>&1; then fail "$d"; else pass "$d"; fi; }
 
-check "spec: issabel-control-panel.spec exists" test -f "$SPEC"
+check "spec: tlania-control-panel.spec exists" test -f "$SPEC"
 [ -f "$SPEC" ] || SPEC=/dev/null
 
 # Spec sin %changelog (el historial puede mencionar cosas eliminadas).
@@ -33,7 +33,7 @@ CODE=$(grep -Ev '^[[:space:]]*#' <<<"$BODY")
 FILES=$(sed -n '/^%files/,/^%changelog/p' "$SPEC")
 
 # --- spec: encabezado ---
-check "spec: Name issabel-control-panel" grep -Eq '^Name:[[:space:]]*issabel-control-panel$' <<<"$BODY"
+check "spec: Name tlania-control-panel" grep -Eq '^Name:[[:space:]]*tlania-control-panel$' <<<"$BODY"
 check "spec: Version 5.0.0" grep -Eq '^Version:[[:space:]]*5\.0\.0$' <<<"$BODY"
 check "spec: Release 6" grep -Eq '^Release:[[:space:]]*6$' <<<"$BODY"
 check "spec: Operator grant only on first install" grep -Pzq 'if \[ \$1 -eq 1 \] ; then\n    if ! setsid -w runuser -u asterisk' <<<"$BODY"
@@ -44,11 +44,11 @@ check "spec: has a %changelog entry" grep -Eq '^\* .* - 5\.0\.0-1$' "$SPEC"
 refute "spec: no yum dependency" grep -Eq '^Requires(\([a-z,]+\))?:.*\byum\b' <<<"$BODY"
 refute "spec: no file requires on /bin or /sbin paths" \
     grep -Eq '^(Requires|Requires\([a-z,]+\)):[[:space:]]*/(s?bin)/' <<<"$BODY"
-check "spec: requires issabel-framework >= 5.0.0-11" \
-    grep -Eq '^Requires:[[:space:]]*issabel-framework[[:space:]]*>=[[:space:]]*5\.0\.0-11' <<<"$BODY"
-check "spec: requires issabel-pbx (control_panel_design schema)" grep -Eq '^Requires:[[:space:]]*issabel-pbx\b' <<<"$BODY"
-check "spec: requires issabel-reports (paloSantoTrunk)" grep -Eq '^Requires:[[:space:]]*issabel-reports\b' <<<"$BODY"
-check "spec: requires issabelPBX (phpagi-asmanager)" grep -Eq '^Requires:[[:space:]]*issabelPBX\b' <<<"$BODY"
+check "spec: requires tlania-framework >= 5.0.0-11" \
+    grep -Eq '^Requires:[[:space:]]*tlania-framework[[:space:]]*>=[[:space:]]*5\.0\.0-11' <<<"$BODY"
+check "spec: requires tlania-pbx (control_panel_design schema)" grep -Eq '^Requires:[[:space:]]*tlania-pbx\b' <<<"$BODY"
+check "spec: requires tlania-reports (paloSantoTrunk)" grep -Eq '^Requires:[[:space:]]*tlania-reports\b' <<<"$BODY"
+check "spec: requires tlaniaPBX (phpagi-asmanager)" grep -Eq '^Requires:[[:space:]]*tlaniaPBX\b' <<<"$BODY"
 check "spec: requires php-pdo" grep -Eq '^Requires:[[:space:]]*php-pdo$' <<<"$BODY"
 check "spec: %post requires php-cli" grep -Eq '^Requires\(post\):[[:space:]]*php-cli' <<<"$BODY"
 check "spec: %post requires php-pdo" grep -Eq '^Requires\(post\):[[:space:]]*php-pdo' <<<"$BODY"
@@ -63,21 +63,21 @@ refute "spec: no \$( ) command substitution in scriptlets" grep -q '\$(' <<<"$SC
 refute "spec: no sqlite3 CLI in scriptlets" grep -Eq '^[^#]*sqlite3' <<<"$SCRIPTS"
 refute "spec: no chown in scriptlets" grep -Eq '(^|[[:space:]])chown[[:space:]]' <<<"$SCRIPTS"
 refute "spec: no unescaped rpm query tags in scriptlets" grep -Eq '%\{(VERSION|RELEASE|NAME)\}' <<<"$SCRIPTS"
-check "spec: %post runs issabel-menumerge on menu.xml" grep -Eq 'issabel-menumerge "\$pathModule/menu.xml"' <<<"$SCRIPTS"
+check "spec: %post runs tlania-menumerge on menu.xml" grep -Eq 'tlania-menumerge "\$pathModule/menu.xml"' <<<"$SCRIPTS"
 check "spec: installer.php runs as asterisk without a shell" \
     grep -Eq 'setsid -w runuser -u asterisk -- /usr/bin/php "\$pathModule/setup/installer\.php"' <<<"$SCRIPTS"
-check "spec: %preun removes the menu only on erase" grep -Eq 'issabel-menuremove "%\{modname\}"' <<<"$SCRIPTS"
+check "spec: %preun removes the menu only on erase" grep -Eq 'tlania-menuremove "%\{modname\}"' <<<"$SCRIPTS"
 check "spec: modname is control_panel" grep -Eq '^%define modname control_panel$' <<<"$BODY"
-refute "spec: does not install the control_panel_design schema (issabel-pbx does)" \
-    grep -Eq 'issabel-dbprocess|control_panel_design' <<<"$CODE"
+refute "spec: does not install the control_panel_design schema (tlania-pbx does)" \
+    grep -Eq 'tlania-dbprocess|control_panel_design' <<<"$CODE"
 
 # --- spec: %files ---
 refute "%files: does not claim /var/www/html/modules/*" grep -Eq '^/var/www/html/modules/\*' <<<"$FILES"
 check "%files: owns only the control_panel module" grep -Eq '^/var/www/html/modules/control_panel$' <<<"$FILES"
 check "%files: root-owned by default" grep -Eq '^%defattr\(-, *root, *root' <<<"$FILES"
 check "%files: owns its module_installer directory only" \
-    grep -Eq '^/usr/share/issabel/module_installer/%\{name\}-%\{version\}-%\{release\}$' <<<"$FILES"
-refute "%files: no module_installer/* glob" grep -Eq '^/usr/share/issabel/module_installer/\*' <<<"$FILES"
+    grep -Eq '^/usr/share/tlania/module_installer/%\{name\}-%\{version\}-%\{release\}$' <<<"$FILES"
+refute "%files: no module_installer/* glob" grep -Eq '^/usr/share/tlania/module_installer/\*' <<<"$FILES"
 check "%install: moves only control_panel into modules" grep -Eq '^mv control_panel ' <<<"$BODY"
 
 # --- menu.xml ---

@@ -59,7 +59,7 @@ function makeAclDB($dir, $withOperator = TRUE)
     $db->exec("INSERT INTO acl_group VALUES (1, 'administrator', ''), (3, 'extension', '')");
     if ($withOperator) $db->exec("INSERT INTO acl_group VALUES (2, 'Operator', '')");
     $db->exec("INSERT INTO acl_resource VALUES (10, 'voicemail', ''), (20, 'control_panel', '')");
-    // Lo que deja issabel-menumerge: acceso de administrador y privilegios
+    // Lo que deja tlania-menumerge: acceso de administrador y privilegios
     $db->exec("INSERT INTO acl_group_permission (id_action, id_group, id_resource) VALUES (1, 1, 20), (1, 2, 10)");
     $db->exec("INSERT INTO acl_module_privileges VALUES (5, 20, 'callcontrol', ''), (6, 20, 'editlayout', ''), ".
         "(7, 10, 'reportany', '')");

@@ -320,11 +320,11 @@ function sse_child($scenario)
 
     // Sesión tal como la deja el index.php del framework antes de ejecutar el módulo
     MemSessionHandler::$data[SSE_SID] = serialize(array(
-        'issabel_user' => 'admin',
+        'tlania_user' => 'admin',
         SSE_MODULE => array('estadoCliente' => $state, 'estadoClienteHash' => $hash, 'finalizarEscucha' => FALSE),
     ));
     session_set_save_handler(new MemSessionHandler(), TRUE);
-    session_name('issabelSession');
+    session_name('tlaniaSession');
     session_id(SSE_SID);
     session_start();
 

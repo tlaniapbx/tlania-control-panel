@@ -28,7 +28,7 @@
 if (!defined('CONTROL_PANEL_CSRF_KEY')) define('CONTROL_PANEL_CSRF_KEY', 'control_panel_csrf');
 
 /* Áreas que el front-end espera en la tabla area (Area4..Area9 no están en el
- * esquema control_panel_design que incluye issabel-pbx). */
+ * esquema control_panel_design que incluye tlania-pbx). */
 if (!defined('CONTROL_PANEL_MAX_AREA')) define('CONTROL_PANEL_MAX_AREA', 9);
 
 function _moduleContent(&$smarty, $module_name)
@@ -156,11 +156,11 @@ function controlPanelHasPrivilege($module_name, $privilege)
 {
     global $arrConf;
 
-    $user = (isset($_SESSION['issabel_user']) && is_string($_SESSION['issabel_user']))
-        ? $_SESSION['issabel_user'] : '';
+    $user = (isset($_SESSION['tlania_user']) && is_string($_SESSION['tlania_user']))
+        ? $_SESSION['tlania_user'] : '';
     if ($user === '') return FALSE;
     // paloACL::__construct recibe la DB por referencia: pasar una variable
-    $pDBACL = new paloDB($arrConf['issabel_dsn']['acl']);
+    $pDBACL = new paloDB($arrConf['tlania_dsn']['acl']);
     $pACL = new paloACL($pDBACL);
     return (bool)$pACL->hasModulePrivilege($user, $module_name, $privilege);
 }

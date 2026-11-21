@@ -16,7 +16,7 @@
  *
  * Las bibliotecas del módulo (paloControlPanelUtils, paloServerSentEvents...) se
  * reemplazan por simulaciones en un árbol temporal; paloDB proviene de la copia del framework
- * junto a este repositorio. No se necesita instalación de Issabel, Asterisk ni de base
+ * junto a este repositorio. No se necesita instalación de Tlania, Asterisk ni de base
  * de datos.
  *
  * Uso: php tests/web_actions_test.php
@@ -150,9 +150,9 @@ class FakeSmarty
 }
 
 $arrConf = array(
-    'issabel_dbdir' => "$scratch/db",
+    'tlania_dbdir' => "$scratch/db",
     'theme'         => 'default',
-    'issabel_dsn'   => array('acl' => "sqlite3:///$scratch/db/acl.db"),
+    'tlania_dsn'   => array('acl' => "sqlite3:///$scratch/db/acl.db"),
 );
 $TOKEN = str_repeat('ab', 32);
 $_SERVER['SCRIPT_FILENAME'] = "$scratch/index.php";
@@ -171,7 +171,7 @@ function request($method, $get, $post = array(), $headerToken = NULL, $smarty = 
     $_REQUEST = array_merge($_GET, $_POST);
     unset($_SERVER['HTTP_X_CSRF_TOKEN']);
     if (!is_null($headerToken)) $_SERVER['HTTP_X_CSRF_TOKEN'] = $headerToken;
-    $_SESSION = array('issabel_user' => 'operator', 'control_panel_csrf' => $TOKEN);
+    $_SESSION = array('tlania_user' => 'operator', 'control_panel_csrf' => $TOKEN);
     $GLOBALS['cp_calls'] = array();
     $GLOBALS['cp_privcheck'] = array();
     http_response_code(200);

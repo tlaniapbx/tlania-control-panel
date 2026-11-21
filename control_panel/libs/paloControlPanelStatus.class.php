@@ -29,7 +29,7 @@ require_once 'paloInterfaceSSE.class.php';
 require_once 'libs/paloSantoTrunk.class.php';
 
 /*
- * Estado del panel construido a partir de la base de datos de issabelPBX y mantenido al día con
+ * Estado del panel construido a partir de la base de datos de tlaniaPBX y mantenido al día con
  * eventos AMI de Asterisk 22/24:
  *  - arranque: PJSIPShowContacts, IAXpeerlist, CoreShowChannels, QueueStatus,
  *    ConfbridgeListRooms + ConfbridgeList, ParkedCalls, DAHDIShowChannels
@@ -70,7 +70,7 @@ class paloControlPanelStatus extends paloInterfaceSSE
     /**
      * Abre las conexiones a la base de datos y a AMI. Los argumentos opcionales existen
      * para las pruebas: un AGI_AsteriskManager2 ya conectado y objetos tipo paloDB
-     * para las bases de datos de issabelPBX y del panel.
+     * para las bases de datos de tlaniaPBX y del panel.
      */
     function __construct($ami = NULL, $db = NULL, $dbConfig = NULL)
     {
@@ -251,7 +251,7 @@ class paloControlPanelStatus extends paloInterfaceSSE
      * datos. Sólo los elementos que consten en la estructura así formada serán
      * objeto de actualización a través de los eventos de AMI.
      *
-     * Esta implementación lee desde la base de datos de issabelPBX */
+     * Esta implementación lee desde la base de datos de tlaniaPBX */
     private function _loadStaticDataFromDatabase()
     {
         $recordset = $this->_db->fetchTable(

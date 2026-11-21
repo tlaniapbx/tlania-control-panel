@@ -1,32 +1,32 @@
 %define modname control_panel
 
-Summary: Issabel Operator Panel (real-time PBX control panel)
-Name: issabel-control-panel
+Summary: Tlania Operator Panel (real-time PBX control panel)
+Name: tlania-control-panel
 Version: 5.0.0
 Release: 6
 License: GPL-2.0-only
 Group:   Applications/System
 Source0: %{name}-%{version}.tar.gz
 BuildArch: noarch
-# %%post: issabel-menumerge; setup/installer.php se ejecuta como asterisk mediante
+# %%post: tlania-menumerge; setup/installer.php se ejecuta como asterisk mediante
 # runuser/setsid (util-linux) con php-cli + PDO SQLite
-Requires(post): issabel-framework >= 5.0.0-11
+Requires(post): tlania-framework >= 5.0.0-11
 Requires(post): util-linux
 Requires(post): php-cli
 Requires(post): php-pdo
-Requires(preun): issabel-framework >= 5.0.0-11
-Requires: issabel-framework >= 5.0.0-11
+Requires(preun): tlania-framework >= 5.0.0-11
+Requires: tlania-framework >= 5.0.0-11
 # base de datos control_panel_design (setup/db) y el menú PBX (pbxconfig)
-Requires: issabel-pbx >= 5.0.0-6
+Requires: tlania-pbx >= 5.0.0-6
 # /var/www/html/libs/paloSantoTrunk.class.php
-Requires: issabel-reports >= 5.0.0-4
+Requires: tlania-reports >= 5.0.0-4
 # AGI_AsteriskManager: /var/lib/asterisk/agi-bin/phpagi-asmanager.php
-Requires: issabelPBX >= 2.12.0
+Requires: tlaniaPBX >= 2.12.0
 # paloDB sobre PDO; php-pdo también incluye pdo_sqlite
 Requires: php-pdo
 
 %description
-Issabel Operator Panel: real-time view of extensions, queues, trunks,
+Tlania Operator Panel: real-time view of extensions, queues, trunks,
 conferences and parked calls, with drag and drop call origination.
 
 %prep
@@ -40,15 +40,15 @@ mkdir -p    %{buildroot}/var/www/html/modules/
 mv control_panel %{buildroot}/var/www/html/modules/
 
 # Datos que necesita el scriptlet %%post (menu.xml, setup/installer.php)
-mkdir -p    %{buildroot}/usr/share/issabel/module_installer/%{name}-%{version}-%{release}/
-mv setup/   %{buildroot}/usr/share/issabel/module_installer/%{name}-%{version}-%{release}/
-mv menu.xml %{buildroot}/usr/share/issabel/module_installer/%{name}-%{version}-%{release}/
+mkdir -p    %{buildroot}/usr/share/tlania/module_installer/%{name}-%{version}-%{release}/
+mv setup/   %{buildroot}/usr/share/tlania/module_installer/%{name}-%{version}-%{release}/
+mv menu.xml %{buildroot}/usr/share/tlania/module_installer/%{name}-%{version}-%{release}/
 
 %post
-pathModule="/usr/share/issabel/module_installer/%{name}-%{version}-%{release}"
+pathModule="/usr/share/tlania/module_installer/%{name}-%{version}-%{release}"
 
 # Agregar el Operator Panel al menú PBX.
-issabel-menumerge "$pathModule/menu.xml"
+tlania-menumerge "$pathModule/menu.xml"
 
 # Otorgar al grupo Operator el panel y sus privilegios solo en la primera instalación
 # (una revocación posterior del administrador sobrevive a las actualizaciones). acl.db pertenece
@@ -65,13 +65,13 @@ rm -rf %{buildroot}
 %preun
 if [ $1 -eq 0 ] ; then # Validation for desinstall this rpm
   echo "Delete Operator Panel menu"
-  issabel-menuremove "%{modname}"
+  tlania-menuremove "%{modname}"
 fi
 
 %files
 %defattr(-, root, root, -)
 /var/www/html/modules/control_panel
-/usr/share/issabel/module_installer/%{name}-%{version}-%{release}
+/usr/share/tlania/module_installer/%{name}-%{version}-%{release}
 
 %changelog
 * Sat Nov 21 2026 Evert Daniel Romero Garrido <taniapbx@gmail.com> - 5.0.0-6

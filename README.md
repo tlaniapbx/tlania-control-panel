@@ -18,22 +18,22 @@ colas, troncales, conferencias y llamadas estacionadas, y permite originar llama
 arrastrando una extensión sobre otra, colgar (doble clic sobre el teléfono, con
 confirmación), enviar al buzón de voz y reiniciar las estadísticas de una cola.
 
-Versión mantenida por la comunidad de Issabel (gracias a Julio Pacheco y a la comunidad de
-Issabel en Telegram, https://t.me/IssabelPBXip).
+Versión mantenida por la comunidad de Tlania (gracias a Julio Pacheco y a la comunidad de
+Tlania en Telegram, https://t.me/TlaniaPBXip).
 
 Modernización (rama `modernization`)
 ----
 
 Este fork porta el módulo a **AlmaLinux 10 + PHP 8.5 (Remi) + MariaDB 11.8 + Asterisk 24**,
-junto con los forks `framework`, `firstboot`, `config_helpers`, `issabelPBX`, `pbx`, `system`
-y `my_extension`. Upstream retiró el panel de `issabel-pbx`; aquí vuelve como paquete propio.
+junto con los forks `framework`, `firstboot`, `config_helpers`, `tlaniaPBX`, `pbx`, `system`
+y `my_extension`. Upstream retiró el panel de `tlania-pbx`; aquí vuelve como paquete propio.
 
-- **Empaquetado:** RPM propio `issabel-control-panel` (`issabel-control-panel.spec`); ya no se
+- **Empaquetado:** RPM propio `tlania-control-panel` (`tlania-control-panel.spec`); ya no se
   copia la carpeta a mano ni se editan `acl.db`/`menu.db` con `sqlite3`. El `%post` registra el
   menú (`menu.xml`, bajo PBX) y corre `setup/installer.php` como el usuario `asterisk`, que da al
   grupo Operator acceso al panel y sus privilegios. La base `control_panel_design` la sigue
-  instalando `issabel-pbx`. Requiere `issabel-framework >= 5.0.0-7`, `issabel-pbx`,
-  `issabel-reports` (`paloSantoTrunk`) e `issabelPBX` (`phpagi-asmanager`).
+  instalando `tlania-pbx`. Requiere `tlania-framework >= 5.0.0-7`, `tlania-pbx`,
+  `tlania-reports` (`paloSantoTrunk`) e `tlaniaPBX` (`phpagi-asmanager`).
 - **Seguridad:** se eliminaron `libs/utilities.php` (ejecutaba `asterisk -rx` con datos del
   pedido, sin autenticación) y `libs/config.php`. El reinicio de estadísticas de cola pasa por
   `index.php?action=resetQueueStats` (AMI `QueueReset`, nombre de cola validado) y los datos de
@@ -50,7 +50,7 @@ y `my_extension`. Upstream retiró el panel de `issabel-pbx`; aquí vuelve como 
 Las bibliotecas de interfaz (jQuery 1.8.3, Ember 1.5.1, Handlebars 1.3) siguen incluidas en el
 módulo; su actualización queda pendiente porque implica reescribir la interfaz.
 
-**Instalación:** `dnf install issabel-control-panel` (o el RPM construido desde este
+**Instalación:** `dnf install tlania-control-panel` (o el RPM construido desde este
 repositorio con `rpmbuild`).
 
 **Pruebas:** `bash tests/packaging_test.sh`, `php tests/web_actions_test.php` y
@@ -77,7 +77,7 @@ GPLv2 or Later
 
 ### jQuery 3 (noviembre 2026)
 
-Requiere `issabel-framework >= 5.0.0-11` (jQuery 3.7.1, jQuery UI 1.14.2). Ember 1.5.1 parchado para arrancar con jQuery 3; se eliminó la copia de jQuery 1.8.3 y las APIs obsoletas.
+Requiere `tlania-framework >= 5.0.0-11` (jQuery 3.7.1, jQuery UI 1.14.2). Ember 1.5.1 parchado para arrancar con jQuery 3; se eliminó la copia de jQuery 1.8.3 y las APIs obsoletas.
 - AMI: cada acción lleva un `ActionID` y espera su propia respuesta; una respuesta tardía ya no se toma como la de la acción siguiente.
 - Troncales PJSIP que registran contra un proveedor: el panel muestra el estado de ese registro saliente (antes aparecían sin estado si no tenían un contacto calificado).
 

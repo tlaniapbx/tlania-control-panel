@@ -13,16 +13,16 @@
 */
 
 /*
- * Instalador del módulo issabel-control-panel. El %post del RPM lo ejecuta como
+ * Instalador del módulo tlania-control-panel. El %post del RPM lo ejecuta como
  * usuario asterisk (setsid -w runuser -u asterisk -- /usr/bin/php installer.php)
- * después de issabel-menumerge, nunca como root: acl.db pertenece a asterisk. No ejecuta
+ * después de tlania-menumerge, nunca como root: acl.db pertenece a asterisk. No ejecuta
  * comandos de shell; SQLite se accede mediante PDO.
  *
  * Concede al grupo Operator el Panel de Operadora (recurso control_panel)
  * y sus privilegios de módulo (callcontrol, editlayout), una sola vez. Los grupos distintos
  * de Operator quedan a cargo del administrador (Group Permission).
  *
- * La base de datos control_panel_design la instala issabel-pbx.
+ * La base de datos control_panel_design la instala tlania-pbx.
  *
  * Uso: php installer.php [directorio de la base de datos, por defecto /var/www/db]
  * Estado de salida: 0 si tiene éxito (un acl.db ausente es solo un aviso), 1 en caso contrario.
@@ -62,7 +62,7 @@ function grantOperatorControlPanel($aclDB)
         "WHERE p.id_group = g.id AND p.id_resource = r.id)");
     if ($n > 0) echo "granted the Operator Panel to group Operator\n";
 
-    // Privilegios de módulo declarados en menu.xml (creados por issabel-menumerge)
+    // Privilegios de módulo declarados en menu.xml (creados por tlania-menumerge)
     $n = $db->exec(
         "INSERT INTO acl_module_group_permissions (id_group, id_module_privilege) ".
         "SELECT g.id, mp.id FROM acl_group g, acl_module_privileges mp, acl_resource r ".
