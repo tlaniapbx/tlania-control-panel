@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Live check (T4.7 of the Tlania plan): without a session the Operator Panel API and its
+# PHP libs/configs are not reachable. Runs against a real server; skipped without PANEL_URL.
+#   PANEL_URL=https://<server> bash tests/live_session_guard_test.sh
+# Static JS/CSS assets stay public on purpose (no data in them).
+[ -n "${PANEL_URL:-}" ] || { echo "SKIP: set PANEL_URL=https://<server> to run"; exit 0; }
+fail=0
+check() { if [ "$2" = "$3" ]; then echo "PASS: $1"; else echo "FAIL: $1 (got '$2', want '$3')"; fail=1; fi; }
+get() { curl -sk --max-time 15 "$PANEL_URL$1"; }
+code() { curl -sk --max-time 15 -o /dev/null -w '%{http_code}' "$PANEL_URL$1"; }
+for a in getAllData status; do
+    out=$(get "/index.php?menu=control_panel&rawmode=yes&action=$a")
+    case $out in *'"statusResponse":"ERROR_SESSION"'*) r=ERROR_SESSION ;; *) r="${out:0:80}" ;; esac
+    check "rawmode action $a without session answers ERROR_SESSION" "$r" ERROR_SESSION
+done
+out=$(get "/index.php?menu=control_panel")
+case $out in *input_user*) r=login ;; *) r=other ;; esac
+check "panel page without session shows the login form" "$r" login
+for f in libs/paloControlPanelStatus.class.php libs/paloControlPanelUtils.class.php configs/default.conf.php; do
+    check "modules/control_panel/$f is forbidden" "$(code "/modules/control_panel/$f")" 403
+done
+check "modules/control_panel/index.php alone prints nothing" "$(get /modules/control_panel/index.php | wc -c | tr -d ' ')" 0
+exit $fail
