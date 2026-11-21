@@ -41,7 +41,7 @@ set_error_handler(function ($errno, $errstr, $errfile, $errline) {
 $repo = getenv('CP_REPO') ? rtrim(getenv('CP_REPO'), '/') : dirname(__DIR__);
 $framework = getenv('CP_FRAMEWORK')
     ? rtrim(getenv('CP_FRAMEWORK'), '/')
-    : dirname(dirname(__DIR__)).'/framework/framework/html';
+    : dirname(dirname(__DIR__)).'/tlania-framework/framework/html';
 $module = "$repo/control_panel";
 
 $failures = 0;

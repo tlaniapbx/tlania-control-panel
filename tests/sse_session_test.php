@@ -42,7 +42,7 @@ if (getenv('SSE_CHILD') !== FALSE) {
 
 $repo = getenv('PANEL_REPO') ? rtrim(getenv('PANEL_REPO'), '/') : dirname(__DIR__);
 $libs = "$repo/control_panel/libs";
-$framework = dirname(dirname(__DIR__)).'/framework/framework/html';
+$framework = dirname(dirname(__DIR__)).'/tlania-framework/framework/html';
 $scratch = rtrim(sys_get_temp_dir(), '/').'/panel-sse-'.bin2hex(random_bytes(6));
 mkdir($scratch, 0700);
 mkdir("$scratch/tmp", 0700);           // sys_temp_dir de cada petición
