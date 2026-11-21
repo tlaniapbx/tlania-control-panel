@@ -18,22 +18,21 @@ colas, troncales, conferencias y llamadas estacionadas, y permite originar llama
 arrastrando una extensión sobre otra, colgar (doble clic sobre el teléfono, con
 confirmación), enviar al buzón de voz y reiniciar las estadísticas de una cola.
 
-Versión mantenida por la comunidad de Tlania (gracias a Julio Pacheco y a la comunidad de
-Tlania en Telegram, https://t.me/TlaniaPBXip).
+El panel original lo mantiene la comunidad de Issabel (gracias a Julio Pacheco y a la comunidad de Issabel en Telegram, https://t.me/IssabelPBXip).
 
 Modernización (rama `modernization`)
 ----
 
 Este fork porta el módulo a **AlmaLinux 10 + PHP 8.5 (Remi) + MariaDB 11.8 + Asterisk 24**,
 junto con los forks `framework`, `firstboot`, `config_helpers`, `tlaniaPBX`, `pbx`, `system`
-y `my_extension`. Upstream retiró el panel de `tlania-pbx`; aquí vuelve como paquete propio.
+y `my_extension`. Upstream retiró el panel del módulo PBX (`pbx`); aquí vuelve como paquete propio.
 
 - **Empaquetado:** RPM propio `tlania-control-panel` (`tlania-control-panel.spec`); ya no se
   copia la carpeta a mano ni se editan `acl.db`/`menu.db` con `sqlite3`. El `%post` registra el
   menú (`menu.xml`, bajo PBX) y corre `setup/installer.php` como el usuario `asterisk`, que da al
   grupo Operator acceso al panel y sus privilegios. La base `control_panel_design` la sigue
   instalando `tlania-pbx`. Requiere `tlania-framework >= 5.0.0-7`, `tlania-pbx`,
-  `tlania-reports` (`paloSantoTrunk`) e `tlaniaPBX` (`phpagi-asmanager`).
+  `tlania-reports` (`paloSantoTrunk`) y `tlaniaPBX` (`phpagi-asmanager`).
 - **Seguridad:** se eliminaron `libs/utilities.php` (ejecutaba `asterisk -rx` con datos del
   pedido, sin autenticación) y `libs/config.php`. El reinicio de estadísticas de cola pasa por
   `index.php?action=resetQueueStats` (AMI `QueueReset`, nombre de cola validado) y los datos de
