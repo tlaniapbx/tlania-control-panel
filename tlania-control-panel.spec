@@ -3,7 +3,7 @@
 Summary: Tlania Operator Panel (real-time PBX control panel)
 Name: tlania-control-panel
 Version: 5.0.0
-Release: 6
+Release: 7
 License: GPL-2.0-only
 Group:   Applications/System
 Source0: %{name}-%{version}.tar.gz
@@ -24,6 +24,9 @@ Requires: tlania-reports >= 5.0.0-4
 Requires: tlaniaPBX >= 2.12.0
 # paloDB sobre PDO; php-pdo también incluye pdo_sqlite
 Requires: php-pdo
+# D5: actualización desde el paquete con el nombre anterior
+Obsoletes: issabel-control-panel < 5.0.0-7
+Provides: issabel-control-panel = %{version}-%{release}
 
 %description
 Tlania Operator Panel: real-time view of extensions, queues, trunks,
@@ -74,6 +77,9 @@ fi
 /usr/share/tlania/module_installer/%{name}-%{version}-%{release}
 
 %changelog
+* Sat Nov 21 2026 Evert Daniel Romero Garrido <taniapbx@gmail.com> - 5.0.0-7
+- Renamed from issabel-control-panel; part of Tlania 1.0.
+
 * Sat Nov 21 2026 Evert Daniel Romero Garrido <taniapbx@gmail.com> - 5.0.0-6
 - License tag in SPDX form (GPL-2.0-only), matching the license texts and source headers (license text file added).
 

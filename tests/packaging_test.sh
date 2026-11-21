@@ -35,7 +35,12 @@ FILES=$(sed -n '/^%files/,/^%changelog/p' "$SPEC")
 # --- spec: encabezado ---
 check "spec: Name tlania-control-panel" grep -Eq '^Name:[[:space:]]*tlania-control-panel$' <<<"$BODY"
 check "spec: Version 5.0.0" grep -Eq '^Version:[[:space:]]*5\.0\.0$' <<<"$BODY"
-check "spec: Release 6" grep -Eq '^Release:[[:space:]]*6$' <<<"$BODY"
+check "spec: Release 7" grep -Eq '^Release:[[:space:]]*7$' <<<"$BODY"
+check "spec: obsoletes the old package name up to this release (D5)" \
+    grep -Eq '^Obsoletes:[[:space:]]*issabel-control-panel[[:space:]]*<[[:space:]]*5\.0\.0-7$' <<<"$BODY"
+check "spec: provides the old package name (D5)" \
+    grep -Eq '^Provides:[[:space:]]*issabel-control-panel[[:space:]]*=[[:space:]]*%\{version\}-%\{release\}$' <<<"$BODY"
+check "spec: %changelog entry for the rename" grep -Eq '^\* Sat Nov 21 2026 .* - 5\.0\.0-7$' "$SPEC"
 check "spec: Operator grant only on first install" grep -Pzq 'if \[ \$1 -eq 1 \] ; then\n    if ! setsid -w runuser -u asterisk' <<<"$BODY"
 check "spec: noarch" grep -Eq '^BuildArch:[[:space:]]*noarch$' <<<"$BODY"
 check "spec: has a %changelog entry" grep -Eq '^\* .* - 5\.0\.0-1$' "$SPEC"
