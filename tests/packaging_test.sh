@@ -1,89 +1,29 @@
 #!/bin/bash
-# Comprobaciones estáticas de empaquetado de tlania-control-panel (Panel de Operadora) en EL10
-# (AlmaLinux 10, dnf, PHP 8.5, Asterisk 24).
-# Uso: bash tests/packaging_test.sh   (desde cualquier lugar; termina con 1 ante cualquier FAIL)
-#        CP_REPO=<otra copia> bash tests/packaging_test.sh
+# shellcheck disable=SC2016,SC2317,SC2034  # dcheck() evaluates its condition text later, in eval (variables are read there)
+# Built .deb of tlania-control-panel (R2-R5, R9; T15.4c) plus static checks of menu.xml,
+# setup/installer.php and the module sources. Package checks read the package itself with
+# dpkg-deb (no spec parsing). Packages: $TLANIA_DEB_DIR (exported by .github/ci/deb13.sh).
+# Fails, never skips, when it is unset.
+# Usage: TLANIA_DEB_DIR=<dir with the .deb> bash tests/packaging_test.sh
+#        CP_REPO=<another copy> TLANIA_DEB_DIR=... bash tests/packaging_test.sh
 set -u
 
 REPO=${CP_REPO:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}
-SPEC=$REPO/tlania-control-panel.spec
 INSTALLER=$REPO/setup/installer.php
 MODULE=$REPO/control_panel
 JS=$MODULE/themes/default/js/javascript.js
 TPL=$MODULE/themes/default/panel.tpl
 
-fails=0
-pass() { echo "PASS: $*"; }
+fails=0; passes=0
+pass() { echo "PASS: $*"; passes=$((passes + 1)); }
 fail() { echo "FAIL: $*"; fails=$((fails + 1)); }
-# check "description" command...: PASS cuando el comando tiene éxito
+# check "description" command...: PASS when the command succeeds
 check() { local d=$1; shift; if "$@" >/dev/null 2>&1; then pass "$d"; else fail "$d"; fi; }
-# refute "description" command...: PASS cuando el comando falla (patrón ausente)
+# refute "description" command...: PASS when the command fails (pattern absent)
 refute() { local d=$1; shift; if "$@" >/dev/null 2>&1; then fail "$d"; else pass "$d"; fi; }
-
-check "spec: tlania-control-panel.spec exists" test -f "$SPEC"
-[ -f "$SPEC" ] || SPEC=/dev/null
-
-# Spec sin %changelog (el historial puede mencionar cosas eliminadas).
-BODY=$(sed '/^%changelog/,$d' "$SPEC")
-# Solo scriptlets (%pre, %post, %preun, ...), hasta %files.
-SCRIPTS=$(sed -n '/^%\(pre\|post\|preun\|postun\)\b/,/^%files/p' "$SPEC")
-# Cuerpo del spec sin líneas de comentario.
-CODE=$(grep -Ev '^[[:space:]]*#' <<<"$BODY")
-# Solo la sección %files.
-FILES=$(sed -n '/^%files/,/^%changelog/p' "$SPEC")
-
-# --- spec: encabezado ---
-check "spec: Name tlania-control-panel" grep -Eq '^Name:[[:space:]]*tlania-control-panel$' <<<"$BODY"
-check "spec: Version 5.0.0" grep -Eq '^Version:[[:space:]]*5\.0\.0$' <<<"$BODY"
-check "spec: Release 7" grep -Eq '^Release:[[:space:]]*7$' <<<"$BODY"
-check "spec: obsoletes the old package name up to this release (D5)" \
-    grep -Eq '^Obsoletes:[[:space:]]*issabel-control-panel[[:space:]]*<[[:space:]]*5\.0\.0-7$' <<<"$BODY"
-check "spec: provides the old package name (D5)" \
-    grep -Eq '^Provides:[[:space:]]*issabel-control-panel[[:space:]]*=[[:space:]]*%\{version\}-%\{release\}$' <<<"$BODY"
-check "spec: %changelog entry for the rename" grep -Eq '^\* Sat Nov 21 2026 .* - 5\.0\.0-7$' "$SPEC"
-check "spec: Operator grant only on first install" grep -Pzq 'if \[ \$1 -eq 1 \] ; then\n    if ! setsid -w runuser -u asterisk' <<<"$BODY"
-check "spec: noarch" grep -Eq '^BuildArch:[[:space:]]*noarch$' <<<"$BODY"
-check "spec: has a %changelog entry" grep -Eq '^\* .* - 5\.0\.0-1$' "$SPEC"
-
-# --- spec: dependencias ---
-refute "spec: no yum dependency" grep -Eq '^Requires(\([a-z,]+\))?:.*\byum\b' <<<"$BODY"
-refute "spec: no file requires on /bin or /sbin paths" \
-    grep -Eq '^(Requires|Requires\([a-z,]+\)):[[:space:]]*/(s?bin)/' <<<"$BODY"
-check "spec: requires tlania-framework >= 5.0.0-11" \
-    grep -Eq '^Requires:[[:space:]]*tlania-framework[[:space:]]*>=[[:space:]]*5\.0\.0-11' <<<"$BODY"
-check "spec: requires tlania-pbx (control_panel_design schema)" grep -Eq '^Requires:[[:space:]]*tlania-pbx\b' <<<"$BODY"
-check "spec: requires tlania-reports (paloSantoTrunk)" grep -Eq '^Requires:[[:space:]]*tlania-reports\b' <<<"$BODY"
-check "spec: requires tlaniaPBX (phpagi-asmanager)" grep -Eq '^Requires:[[:space:]]*tlaniaPBX\b' <<<"$BODY"
-check "spec: requires php-pdo" grep -Eq '^Requires:[[:space:]]*php-pdo$' <<<"$BODY"
-check "spec: %post requires php-cli" grep -Eq '^Requires\(post\):[[:space:]]*php-cli' <<<"$BODY"
-check "spec: %post requires php-pdo" grep -Eq '^Requires\(post\):[[:space:]]*php-pdo' <<<"$BODY"
-check "spec: %post requires util-linux (runuser, setsid)" grep -Eq '^Requires\(post\):[[:space:]]*util-linux' <<<"$BODY"
-refute "spec: no sqlite CLI dependency (installer uses PDO)" grep -Eq '^Requires(\([a-z,]+\))?:[[:space:]]*sqlite([[:space:]]|$)' <<<"$BODY"
-
-# --- spec: scriptlets ---
-refute "spec: no /tmp/ paths" grep -q '/tmp/' <<<"$BODY"
-refute "spec: no /tmp/new_module" grep -q 'new_module' <<<"$BODY"
-refute "spec: no backtick command substitution in scriptlets" grep -q '`' <<<"$SCRIPTS"
-refute "spec: no \$( ) command substitution in scriptlets" grep -q '\$(' <<<"$SCRIPTS"
-refute "spec: no sqlite3 CLI in scriptlets" grep -Eq '^[^#]*sqlite3' <<<"$SCRIPTS"
-refute "spec: no chown in scriptlets" grep -Eq '(^|[[:space:]])chown[[:space:]]' <<<"$SCRIPTS"
-refute "spec: no unescaped rpm query tags in scriptlets" grep -Eq '%\{(VERSION|RELEASE|NAME)\}' <<<"$SCRIPTS"
-check "spec: %post runs tlania-menumerge on menu.xml" grep -Eq 'tlania-menumerge "\$pathModule/menu.xml"' <<<"$SCRIPTS"
-check "spec: installer.php runs as asterisk without a shell" \
-    grep -Eq 'setsid -w runuser -u asterisk -- /usr/bin/php "\$pathModule/setup/installer\.php"' <<<"$SCRIPTS"
-check "spec: %preun removes the menu only on erase" grep -Eq 'tlania-menuremove "%\{modname\}"' <<<"$SCRIPTS"
-check "spec: modname is control_panel" grep -Eq '^%define modname control_panel$' <<<"$BODY"
-refute "spec: does not install the control_panel_design schema (tlania-pbx does)" \
-    grep -Eq 'tlania-dbprocess|control_panel_design' <<<"$CODE"
-
-# --- spec: %files ---
-refute "%files: does not claim /var/www/html/modules/*" grep -Eq '^/var/www/html/modules/\*' <<<"$FILES"
-check "%files: owns only the control_panel module" grep -Eq '^/var/www/html/modules/control_panel$' <<<"$FILES"
-check "%files: root-owned by default" grep -Eq '^%defattr\(-, *root, *root' <<<"$FILES"
-check "%files: owns its module_installer directory only" \
-    grep -Eq '^/usr/share/tlania/module_installer/%\{name\}-%\{version\}-%\{release\}$' <<<"$FILES"
-refute "%files: no module_installer/* glob" grep -Eq '^/usr/share/tlania/module_installer/\*' <<<"$FILES"
-check "%install: moves only control_panel into modules" grep -Eq '^mv control_panel ' <<<"$BODY"
+# dcheck "description" 'condition': PASS when the condition text, evaluated, succeeds
+dcheck() { if eval "$2" >/dev/null 2>&1; then pass "$1"; else fail "$1"; fi; }
+finish() { echo "tests: pass=$passes fail=$fails"; [ "$fails" -eq 0 ]; exit $?; }
 
 # --- menu.xml ---
 check "menu.xml: well-formed" php -r 'exit(simplexml_load_file($argv[1]) === false ? 1 : 0);' "$REPO/menu.xml"
@@ -101,7 +41,7 @@ refute "installer: no /tmp paths" grep -q '/tmp' "$INSTALLER"
 check "installer: refuses to run as root" grep -q 'posix_geteuid() === 0' "$INSTALLER"
 check "installer: uses PDO" grep -q 'new PDO(' "$INSTALLER"
 
-# --- módulos fuente ---
+# --- module sources ---
 refute "module: libs/utilities.php is gone" test -e "$MODULE/libs/utilities.php"
 refute "module: libs/config.php is gone" test -e "$MODULE/libs/config.php"
 refute "module: no shell execution in the module" \
@@ -122,9 +62,64 @@ refute "js: no innerHTML built from queue member data" \
 check "js: only markupNode() assigns innerHTML" test "$(grep -c 'innerHTML' "$JS")" -eq 1
 refute "js: no CDN references" grep -Eq "src=['\"]https?://|url:[[:space:]]*['\"]https?://" "$JS" "$TPL"
 check "node --check javascript.js" node --check "$JS"
-for f in $(find "$MODULE" "$REPO/setup" -name '*.php' -o -name '*.lang'); do
+while IFS= read -r f; do
     check "php -l ${f#"$REPO"/}" php -l "$f"
-done
+done < <(find "$MODULE" "$REPO/setup" -name '*.php' -o -name '*.lang' | sort)
 
-if [ "$fails" -eq 0 ]; then echo "ALL PASS"; else echo "$fails FAILED"; fi
-[ "$fails" -eq 0 ]
+
+# --- the built package -------------------------------------------------------------------------
+P=tlania-control-panel
+[ -n "${TLANIA_DEB_DIR:-}" ] || { fail "TLANIA_DEB_DIR names the directory of the built packages"; finish; }
+ver=$(dpkg-parsechangelog -l "$REPO/debian/changelog" -S Version 2>/dev/null)
+deb=$TLANIA_DEB_DIR/${P}_${ver}_all.deb
+[ -f "$deb" ] || { fail "built package $(basename "$deb") in $TLANIA_DEB_DIR"; finish; }
+T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+dpkg-deb -c "$deb" | awk '{ print $1, $2, $6 }' | sed 's| \./| /|' > "$T/list"
+dpkg-deb -e "$deb" "$T/ctl"
+has()   { awk '{ print $3 }' "$T/list" | grep -qx "$1"; }
+field() { dpkg-deb -f "$deb" "$1"; }
+inst=/usr/share/tlania/module_installer/$P
+
+# control fields (D24, R2, R3)
+dcheck "version continues the RPM line (5.0.0-7 -> 5.0.0.8 or later)" 'dpkg --compare-versions "$ver" ge 5.0.0.8'
+dcheck "changelog distribution trixie" '[ "$(dpkg-parsechangelog -l "$REPO/debian/changelog" -S Distribution)" = trixie ]'
+dcheck "source format 3.0 (native)" '[ "$(cat "$REPO/debian/source/format")" = "3.0 (native)" ]'
+dcheck "Architecture: all" '[ "$(field Architecture)" = all ]'
+dcheck "Section: web" '[ "$(field Section)" = web ]'
+dep=$(field Depends)
+for p in tlania-framework tlania-config-helpers tlania-pbx tlania-reports tlaniapbx php-cli php8.4-cli php8.4-sqlite3; do
+    dcheck "Depends names $p" 'tr "," "\n" <<< "$dep" | grep -qE "^ *$p( |\$)"'
+done
+dcheck "Depends: tlania-framework (>= 5.0.0.31) (corrected module trigger)" 'grep -q "tlania-framework (>= 5.0.0.31)" <<< "$dep"'
+dcheck "Depends: tlania-pbx (>= 5.0.0.20) (control_panel_design database, pbxconfig menu)" 'grep -q "tlania-pbx (>= 5.0.0.20)" <<< "$dep"'
+dcheck "Depends: tlania-reports (>= 5.0.0.14) (paloSantoTrunk.class.php)" 'grep -q "tlania-reports (>= 5.0.0.14)" <<< "$dep"'
+dcheck "Depends: tlaniapbx (>= 2.12.0.27) (AGI_AsteriskManager)" 'grep -q "tlaniapbx (>= 2.12.0.27)" <<< "$dep"'
+
+# contents (R7, R9, D25)
+dcheck "installer directory without version: menu.xml, module.conf, setup/installer.php" \
+    'has "$inst/menu.xml" && has "$inst/module.conf" && has "$inst/setup/installer.php"'
+dcheck "module files under /var/www/html/modules/control_panel" 'has /var/www/html/modules/control_panel/index.php'
+dcheck "package owns nothing else under /var/www/html" '! awk "{print \$3}" "$T/list" | grep -E "^/var/www/html/" | grep -vqE "^/var/www/html/(modules/?|modules/control_panel(/.*)?)?\$"'
+modconf=$(dpkg-deb --fsys-tarfile "$deb" | tar -xO ".$inst/module.conf")
+dcheck "module.conf: menu_remove=control_panel" 'grep -qx "menu_remove=control_panel" <<< "$modconf"'
+dcheck "module.conf: installer=install (Operator grant only on the first install)" 'grep -qx "installer=install" <<< "$modconf"'
+dcheck "module.conf: no database of its own (control_panel_design ships with tlania-pbx)" 'grep -qx "db=" <<< "$modconf"'
+dcheck "R9: nothing under /usr/local, /tftpboot or /etc/init.d" '! awk "{print \$3}" "$T/list" | grep -qE "^/(usr/local|tftpboot|etc/init\.d)(/|$)"'
+dcheck "R7: every file root:root in the archive" '! awk "\$2 != \"root/root\"" "$T/list" | grep -q .'
+dcheck "no world-writable file" '! awk "\$1 ~ /^-.......w/" "$T/list" | grep -q .'
+dcheck "no executable file (PHP run by php-fpm or php, data files)" '! awk "\$1 ~ /^-..x/" "$T/list" | grep -q .'
+dcheck "no conffiles" '[ ! -s "$T/ctl/conffiles" ]'
+dcheck "no triggers file (a module never declares interest, R5)" '[ ! -e "$T/ctl/triggers" ]'
+
+# maintainer scripts (R4, R5): only the postrm purge request
+dcheck "no postinst/prerm of its own (debhelper adds none either)" '[ ! -e "$T/ctl/postinst" ] && [ ! -e "$T/ctl/prerm" ]'
+for s in preinst postinst prerm postrm; do
+    [ -f "$T/ctl/$s" ] || continue
+    dcheck "$s: shellcheck -s sh clean" 'shellcheck -s sh "$T/ctl/$s"'
+    dcheck "$s: set -e" 'grep -qx "set -e" "$T/ctl/$s"'
+    dcheck "$s: never runs the menu/DB tools (R5)" '! grep -qE "tlania-(menumerge|menuremove|dbprocess)|installer\.php" "$T/ctl/$s"'
+done
+dcheck "postrm purge files the purge request and activates the trigger" \
+    'grep -q "$P.purge" "$T/ctl/postrm" && grep -q "dpkg-trigger --no-await /usr/share/tlania/module_installer" "$T/ctl/postrm"'
+dcheck "postrm handles every case of \$1 (R4)" 'grep -qE "remove\|upgrade\|failed-upgrade\|abort-install\|abort-upgrade\|disappear\)" "$T/ctl/postrm"'
+finish

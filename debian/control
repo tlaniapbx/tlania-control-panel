@@ -1,0 +1,32 @@
+Source: tlania-control-panel
+Section: web
+Priority: optional
+Maintainer: Evert Daniel Romero Garrido <taniapbx@gmail.com>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.2
+Rules-Requires-Root: no
+Homepage: https://github.com/tlaniapbx/tlania-control-panel
+Vcs-Browser: https://github.com/tlaniapbx/tlania-control-panel
+Vcs-Git: https://github.com/tlaniapbx/tlania-control-panel.git -b debian13
+
+Package: tlania-control-panel
+Architecture: all
+Depends: ${misc:Depends},
+         php-cli,
+         php8.4-cli,
+         php8.4-sqlite3,
+         tlania-config-helpers (>= 5.0.0.10),
+         tlania-framework (>= 5.0.0.31),
+         tlania-pbx (>= 5.0.0.20),
+         tlania-reports (>= 5.0.0.14),
+         tlaniapbx (>= 2.12.0.27)
+Description: Operator Panel of the Tlania web interface
+ Adds the Operator Panel to the PBX menu of the Tlania web interface: a
+ real-time view of extensions, queues, trunks, conferences and parked
+ calls, with drag and drop call origination and hang-up through the
+ Asterisk manager interface.
+ .
+ The Operator group is granted the panel and its call control and layout
+ privileges on the first install; a later revocation by the administrator
+ survives upgrades. The panel layout is kept in the control_panel_design
+ database of tlania-pbx.

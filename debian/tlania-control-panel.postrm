@@ -1,0 +1,28 @@
+#!/bin/sh
+# postrm of tlania-control-panel (R4, R5, D40). remove and upgrade keep every database and file
+# (the framework pass takes the menus out on remove). purge asks the framework pass to finish
+# the module record; the panel layout lives in the control_panel_design database of
+# tlania-pbx. Nothing else is assumed installed here (R4).
+set -e
+
+case "$1" in
+    purge)
+        # T15.2b: purge request for the tlania-framework pass (D40: data only on purge)
+        if [ -d /var/lib/tlania/modules ]; then
+            : > /var/lib/tlania/modules/tlania-control-panel.purge
+            if command -v dpkg-trigger >/dev/null; then
+                dpkg-trigger --no-await /usr/share/tlania/module_installer || true
+            fi
+        fi
+        ;;
+    remove|upgrade|failed-upgrade|abort-install|abort-upgrade|disappear)
+        ;;
+    *)
+        echo "postrm called with unknown argument '$1'" >&2
+        exit 1
+        ;;
+esac
+
+#DEBHELPER#
+
+exit 0

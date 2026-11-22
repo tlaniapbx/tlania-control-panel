@@ -1,0 +1,4 @@
+control_panel var/www/html/modules
+menu.xml usr/share/tlania/module_installer/tlania-control-panel
+module.conf usr/share/tlania/module_installer/tlania-control-panel
+setup/installer.php usr/share/tlania/module_installer/tlania-control-panel/setup

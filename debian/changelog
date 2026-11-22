@@ -1,0 +1,13 @@
+tlania-control-panel (5.0.0.8) trixie; urgency=medium
+
+  * First Debian package (Phase 15, T15.4c). Version 5.0.0.8 continues the
+    RPM numbering (last RPM: 5.0.0-7, decision D24).
+  * Menus and setup/installer.php through the tlania-framework dpkg trigger
+    (module.conf, D25): installer=install grants the panel to the Operator
+    group only on the first install, as the RPM did. The package no longer
+    runs tlania-menumerge, tlania-menuremove or the installer itself.
+  * Installer directory without version:
+    /usr/share/tlania/module_installer/tlania-control-panel.
+  * The Obsoletes/Provides of the old package name are dropped (R3).
+
+ -- Evert Daniel Romero Garrido <taniapbx@gmail.com>  Sun, 22 Nov 2026 05:41:38 -0600

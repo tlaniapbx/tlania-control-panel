@@ -1,0 +1,1 @@
+tlania-control-panel  # Depends: tlania-pbx, tlania-reports, tlaniapbx, whose repositories the deb13 workflow does not clone (parent gap)

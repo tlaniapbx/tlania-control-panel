@@ -1,0 +1,16 @@
+#!/usr/bin/make -f
+# tlania-control-panel: PHP module files, its menu manifest and setup/installer.php; nothing to
+# compile. The repository tests run in CI (.github/ci/deb13.sh), never during the package build.
+
+PKG := debian/tlania-control-panel
+
+%:
+	dh $@
+
+override_dh_auto_build override_dh_auto_test:
+	:
+
+# dh_fixperms keeps stray x bits outside /usr/share: the module PHP files, images and
+# templates are data, and setup/installer.php is run with /usr/bin/php by the framework pass
+execute_after_dh_fixperms:
+	find $(PKG)/var/www/html/modules $(PKG)/usr/share/tlania/module_installer -type f -exec chmod 0644 {} +

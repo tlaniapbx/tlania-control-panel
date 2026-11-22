@@ -27,12 +27,15 @@ Este fork porta el módulo a **AlmaLinux 10 + PHP 8.5 (Remi) + MariaDB 11.8 + As
 junto con los forks `framework`, `firstboot`, `config_helpers`, `tlaniaPBX`, `pbx`, `system`
 y `my_extension`. Upstream retiró el panel del módulo PBX (`pbx`); aquí vuelve como paquete propio.
 
-- **Empaquetado:** RPM propio `tlania-control-panel` (`tlania-control-panel.spec`); ya no se
-  copia la carpeta a mano ni se editan `acl.db`/`menu.db` con `sqlite3`. El `%post` registra el
-  menú (`menu.xml`, bajo PBX) y corre `setup/installer.php` como el usuario `asterisk`, que da al
-  grupo Operator acceso al panel y sus privilegios. La base `control_panel_design` la sigue
-  instalando `tlania-pbx`. Requiere `tlania-framework >= 5.0.0-7`, `tlania-pbx`,
-  `tlania-reports` (`paloSantoTrunk`) y `tlaniaPBX` (`phpagi-asmanager`).
+- **Empaquetado:** paquete Debian `tlania-control-panel` (rama `debian13`, `debian/`). Instala
+  `/var/www/html/modules/control_panel` y `/usr/share/tlania/module_installer/tlania-control-panel/`
+  (`menu.xml`, `module.conf`, `setup/installer.php`). El paquete no ejecuta nada por su cuenta: el
+  activador de `tlania-framework` lee `module.conf`, agrega el menú (bajo PBX) y, solo en la
+  primera instalación, ejecuta `setup/installer.php` como `asterisk`, que da al grupo Operator
+  acceso al panel y sus privilegios (si el administrador los retira después, una actualización no
+  los vuelve a dar). La base `control_panel_design` la instala `tlania-pbx`. Depende de
+  `tlania-framework (>= 5.0.0.31)`, `tlania-pbx`, `tlania-reports` (`paloSantoTrunk`) y
+  `tlaniapbx` (`phpagi-asmanager`).
 - **Seguridad:** se eliminaron `libs/utilities.php` (ejecutaba `asterisk -rx` con datos del
   pedido, sin autenticación) y `libs/config.php`. El reinicio de estadísticas de cola pasa por
   `index.php?action=resetQueueStats` (AMI `QueueReset`, nombre de cola validado) y los datos de
@@ -49,11 +52,23 @@ y `my_extension`. Upstream retiró el panel del módulo PBX (`pbx`); aquí vuelv
 Las bibliotecas de interfaz (jQuery 1.8.3, Ember 1.5.1, Handlebars 1.3) siguen incluidas en el
 módulo; su actualización queda pendiente porque implica reescribir la interfaz.
 
-**Instalación:** `dnf install tlania-control-panel` (o el RPM construido desde este
-repositorio con `rpmbuild`).
+**Instalación:** `apt-get install tlania-control-panel` (o el `.deb` construido desde este
+repositorio con `dpkg-buildpackage -us -uc -b`).
 
-**Pruebas:** `bash tests/packaging_test.sh`, `php tests/web_actions_test.php` y
-`php tests/web_installer_test.php` (más las pruebas `tests/ami_*` y `tests/sse_*`).
+**Pruebas:** `TLANIA_DEB_DIR=<directorio con el .deb> bash tests/packaging_test.sh`,
+`php tests/web_actions_test.php` y `php tests/web_installer_test.php` (más las pruebas
+`tests/ami_*` y `tests/sse_*`). Como root, con `tlania-pbx`, `tlania-reports` y `tlaniapbx`
+instalados: `bash tests/deb_lifecycle_test.sh` (la CI aún no instala esos paquetes, por eso esa
+prueba está en `.github/ci/skip` y el paquete en `.github/ci/noinstall`).
+
+Construcción e instalación en Debian 13
+----
+
+```sh
+sudo apt-get build-dep ./
+dpkg-buildpackage -us -uc -b
+sudo apt-get install ../tlania-control-panel_*_all.deb
+```
 
 License
 ----
