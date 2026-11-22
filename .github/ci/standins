@@ -1,0 +1,2 @@
+tlania-asterisk       # Depends of tlaniapbx: tlania-asterisk is not built by this workflow (CI stand-in)
+tlania-asterisk-odbc  # Depends of tlaniapbx (CI stand-in)

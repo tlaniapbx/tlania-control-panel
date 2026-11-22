@@ -1,1 +1,0 @@
-tlania-control-panel  # Depends: tlania-pbx, tlania-reports, tlaniapbx; tlaniapbx Depends on tlania-asterisk and tlania-asterisk-odbc, which the deb13 workflow does not clone (parent gap: the tlaniaPBX, tlania-pbx and tlania-reports siblings it now clones cannot be installed without them)
