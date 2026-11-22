@@ -5,8 +5,9 @@
 # first install (the Operator group granted the panel); remove takes the row out and keeps the
 # grants; a reinstall runs "update", never "install", and does not run the installer again (an
 # administrator's revocation survives); purge deletes the module record. Runs as root with the
-# built package in $TLANIA_DEB_DIR and tlania-pbx, tlania-reports and tlaniapbx installed
-# (listed in .github/ci/skip until the deb13 workflow installs them); leaves it installed.
+# built package in $TLANIA_DEB_DIR (.github/ci/asroot: the deb13 CI runs it after installing
+# tlania-framework and tlania-config-helpers); tlania-pbx and tlania-reports are built from the
+# sibling clones and installed, tlaniapbx is an empty stand-in; leaves the package installed.
 set -u
 top=$(cd "$(dirname "$0")/.." && pwd)
 pass=0; fail=0
@@ -21,9 +22,38 @@ STATE=/var/lib/tlania/modules; LOG=/var/log/tlania/module-sync.log;
 ver=$(dpkg-parsechangelog -l "$top/debian/changelog" -S Version)
 deb=${TLANIA_DEB_DIR:-}/${P}_${ver}_all.deb
 [ -f "$deb" ] || { bad "built package $deb (TLANIA_DEB_DIR)"; finish; }
-[ "$(dpkg-query -W -f='${db:Status-Status}' $P 2>/dev/null)" = installed ] \
-    || dpkg -i "$deb" >/dev/null 2>&1
 T=$(mktemp -d)
+# the Tlania packages this package Depends on, unless installed: tlania-pbx (it creates the
+# pbxconfig menu the panel goes under) and tlania-reports are built from the sibling clones next
+# to this repository (the deb13 workflow clones them); tlaniapbx Depends on tlania-asterisk, which
+# the workflow does not build, so it is an empty stand-in (the module pass does not need it), as
+# are tlania-pbx and tlania-reports when their clone is missing.
+installed() { dpkg-query -W -f='${Status}' "$1" 2>/dev/null | grep -q 'ok installed'; }
+stub() { # <package> <version>: prints the stand-in .deb
+    mkdir -p "$T/stub-$1/DEBIAN"
+    printf 'Package: %s\nVersion: %s\nArchitecture: all\nMaintainer: test <test@localhost>\nDescription: stand-in for the lifecycle test of %s\n' \
+        "$1" "$2" "$P" > "$T/stub-$1/DEBIAN/control"
+    dpkg-deb --build "$T/stub-$1" "$T/$1_$2_all.deb" >/dev/null && echo "$T/$1_$2_all.deb"
+}
+sibling() { # <package> <version> <repository>: prints the .deb built from ../<repository>, else a stand-in
+    if [ -f "$top/../$3/debian/control" ]; then
+        mkdir -p "$T/src" && cp -a "$top/../$3" "$T/src/" \
+            && (cd "$T/src/$3" && dpkg-buildpackage -us -uc -b) > "$T/build-$3.log" 2>&1 \
+            && ls "$T/src/$1"_*_all.deb && return 0
+        tail -20 "$T/build-$3.log" >&2; return 1
+    fi
+    stub "$1" "$2"
+}
+debs=""
+installed tlaniapbx || debs="$debs $(stub tlaniapbx 2.12.0.27)"
+installed tlania-pbx || debs="$debs $(sibling tlania-pbx 5.0.0.20 tlania-pbx)" || { bad "build tlania-pbx"; finish; }
+installed tlania-reports || debs="$debs $(sibling tlania-reports 5.0.0.14 tlania-reports)" || { bad "build tlania-reports"; finish; }
+export DEBIAN_FRONTEND=noninteractive
+if [ -n "${debs// }" ]; then
+    apt-get -y -q install $debs > "$T/deps.log" 2>&1 || { tail -20 "$T/deps.log"; bad "install of$debs"; finish; }
+fi
+[ "$(dpkg-query -W -f='${db:Status-Status}' $P 2>/dev/null)" = installed ] \
+    || dpkg -i "$deb" > "$T/install.log" 2>&1 || { tail -20 "$T/install.log"; bad "install $deb"; finish; }
 status() { dpkg-query -W -f='${db:Status-Status}' "$P" 2>/dev/null; }
 cleanup() { [ "$(status)" = installed ] || dpkg -i "$deb" >/dev/null 2>&1; rm -rf "$T"; }
 trap cleanup EXIT
@@ -35,6 +65,10 @@ if [ -z "$(sqlite3 /var/www/db/acl.db "select name from sqlite_master where name
         CREATE TABLE IF NOT EXISTS acl_user_profile (id_profile INTEGER NOT NULL, id_user INTEGER NOT NULL,
         id_resource INTEGER NOT NULL, profile VARCHAR(32) NOT NULL, PRIMARY KEY (id_profile));"
 fi
+# tlania-module-sync --check reports every module: this package must not be pending; what it
+# reports for the sibling modules (tlania-pbx and tlania-reports, built here) is printed, not
+# asserted (without MariaDB running their SQL stays queued)
+nopending() { tlania-module-sync --check > "$T/check" 2>&1 && return 0; cat "$T/check"; ! grep -q "^pending: $P " "$T/check"; }
 menu() { sqlite3 /var/www/db/menu.db "select count(*) from menu where id='$1'"; }
 lastlog() { grep " $P " "$LOG" | tail -1; }
 opgrant() { sqlite3 /var/www/db/acl.db "select count(*) from acl_group_permission p join acl_resource r on r.id = p.id_resource join acl_group g on g.id = p.id_group where r.name = 'control_panel' and g.name = 'Operator'"; }
@@ -48,7 +82,7 @@ check "installed" '[ "$(status)" = installed ]'
 check "menu row control_panel present under pbxconfig after the framework pass" '[ "$(menu control_panel)" = 1 ]'
 check "installer.php ran as asterisk on the first install: Operator granted the panel and both privileges" '[ "$(opgrant)" -ge 1 ] && [ "$(opprivs)" = 2 ]'
 check "module record = installed version" '[ "$(cat "$STATE/$P.version")" = "$ver" ]'
-check "tlania-module-sync --check exits 0" 'tlania-module-sync --check >/dev/null'
+check "tlania-module-sync --check: $P not pending" 'nopending'
 check "module files root-owned and not writable by the web user" '[ "$(stat -c "%U:%G %a" /var/www/html/modules/control_panel/index.php)" = "root:root 644" ]'
 
 # the administrator revokes the Operator grant: installer=install never grants it again
@@ -87,5 +121,5 @@ check "purge: nothing of the package left on disk" '[ ! -e /var/www/html/modules
 dpkg -i "$deb" > "$T/out" 2>&1; rc=$?
 check "install after purge: install action, menu rows present" '[ "$rc" = 0 ] && lastlog | grep -q "$P install ok" && [ "$(menu control_panel)" = 1 ]'
 check "install after purge: the installer grants the Operator group again (first install)" '[ "$(opgrant)" -ge 1 ] && [ "$(opprivs)" = 2 ]'
-check "tlania-module-sync --check exits 0 at the end" 'tlania-module-sync --check >/dev/null'
+check "tlania-module-sync --check: $P not pending at the end" 'nopending'
 finish
