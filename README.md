@@ -1,79 +1,84 @@
-```
-  ___               _          _ 
- |_ _|___ ___  __ _| |__   ___| |
-  | |/ __/ __|/ _` | '_ \ / _ \ |
-  | |\__ \__ \ (_| | |_) |  __/ |
- |___|___/___/\__,_|_.__/ \___|_|
-```
+<p align="center">
+  <img src="docs/images/tlania-logo.webp" alt="Logotipo oficial de Tlania: Tania junto al emblema de la T, la pirámide y la serpiente emplumada" width="360">
+</p>
 
-Tlania es una distribución y una interfaz gráfica de código abierto para sistemas de comunicaciones unificadas, basada en [Issabel](https://www.issabel.org/ "Sitio de Issabel").
+<h1 align="center">Panel operador de Tlania</h1>
 
-Usa como núcleo el software de PBX de código abierto [Asterisk©](http://www.asterisk.org/ "Página de Asterisk").
+<p align="center">
+  <strong>La central en tiempo real, en una sola pantalla.</strong><br>
+  Parte de <strong>Tlania</strong> · Basado en <strong>Issabel 5</strong> · Software libre<br>
+  <strong>Versión 0.1.0-alpha.2 (alfa)</strong>
+</p>
 
-Panel operador
-----
+> **Versión alfa.** Tlania está en su primera etapa pública de pruebas: ya funciona de punta a
+> punta, pero todavía puede cambiar y tener errores. Recomendamos probarla en equipos de prueba
+> y no en una central que esté dando servicio. Los comentarios y reportes de errores son
+> bienvenidos.
 
-Módulo **Operator Panel** (`control_panel`, menú PBX): muestra en tiempo real extensiones,
-colas, troncales, conferencias y llamadas estacionadas, y permite originar llamadas
-arrastrando una extensión sobre otra, colgar (doble clic sobre el teléfono, con
-confirmación), enviar al buzón de voz y reiniciar las estadísticas de una cola.
+<p align="center">
+  <img src="docs/images/cenefa-greca-escalonada-01.webp" alt="" width="820">
+</p>
+
+## ¿Qué es?
+
+El **Panel operador** muestra de un vistazo lo que pasa en la central: quién está hablando,
+qué colas esperan, qué líneas están ocupadas y qué llamadas están estacionadas. Es la
+herramienta ideal para recepción y para quien coordina la atención.
+
+## ¿Qué permite hacer?
+
+- **Ver en vivo** extensiones, colas, troncales, conferencias y llamadas estacionadas.
+- **Llamar arrastrando** una extensión sobre otra.
+- **Colgar** una llamada (con confirmación) o **enviarla al buzón de voz**.
+- **Reiniciar las estadísticas** de una cola.
+- **Acomodar el panel:** renombrar y redimensionar las secciones y mover las extensiones.
+- **Permisos por grupo:** el administrador decide quién puede operar llamadas y quién puede
+  cambiar el diseño.
+
+## Dentro de Tlania
+
+El panel aparece en el menú PBX de la consola web de Tlania y trabaja junto a la central
+(TlaniaPBX), los módulos PBX y los reportes.
+
+Como todo Tlania, habla español de México de serie: los mensajes de voz que escuchan quienes
+llaman los pone **Tania**, la mascota del proyecto (ver [tlania-sounds-es-mx](https://github.com/tlaniapbx/tlania-sounds-es-mx)).
+
+## Cómo obtenerlo
+
+Viene incluido en Tlania. Se instala con la **imagen de instalación (ISO)** o con la
+**instalación por red** sobre un Debian 13 recién instalado; las instrucciones, descargas y el
+manual del usuario están en [tlania-distro](https://github.com/tlaniapbx/tlania-distro). Una vez instalado se administra desde el
+navegador y se mantiene al día con las actualizaciones del sistema.
+
+## Sobre qué funciona
+
+Tlania usa una base moderna y con soporte a largo plazo: **Debian 13**, **Asterisk 24 LTS**,
+**PHP 8.4** y **MariaDB**.
+
+Tlania sigue [Versionado Semántico](https://semver.org/lang/es/): la versión actual es una alfa
+y **1.0.0** será la primera estable; los detalles están en el README de
+[tlania-distro](https://github.com/tlaniapbx/tlania-distro#versiones).
+
+## Basado en Issabel 5
+
+Este panel continúa el de **Issabel 5**. Se conservan las licencias y los avisos de autoría
+del software original.
 
 El panel original lo mantiene la comunidad de Issabel (gracias a Julio Pacheco y a la comunidad de Issabel en Telegram, https://t.me/IssabelPBXip).
 
-Modernización (rama `modernization`)
+## El proyecto Tlania
+
+Panel operador de Tlania es una de las piezas del proyecto, que vive en [github.com/tlaniapbx](https://github.com/tlaniapbx): la consola
+web ([tlaniaPBX](https://github.com/tlaniapbx/tlaniaPBX)), los módulos (reportes, seguridad, correo, sistema y más), el motor de
+telefonía, las voces de Tania y la distribución completa con su instalador y su manual
+([tlania-distro](https://github.com/tlaniapbx/tlania-distro)).
+
+**Para desarrolladores:** la guía para contribuir está en [CONTRIBUTING.md](CONTRIBUTING.md).
+
+Licencia
 ----
 
-Este fork porta el módulo a **AlmaLinux 10 + PHP 8.5 (Remi) + MariaDB 11.8 + Asterisk 24**,
-junto con los forks `framework`, `firstboot`, `config_helpers`, `tlaniaPBX`, `pbx`, `system`
-y `my_extension`. Upstream retiró el panel del módulo PBX (`pbx`); aquí vuelve como paquete propio.
-
-- **Empaquetado:** paquete Debian `tlania-control-panel` (rama `debian13`, `debian/`). Instala
-  `/var/www/html/modules/control_panel` y `/usr/share/tlania/module_installer/tlania-control-panel/`
-  (`menu.xml`, `module.conf`, `setup/installer.php`). El paquete no ejecuta nada por su cuenta: el
-  activador de `tlania-framework` lee `module.conf`, agrega el menú (bajo PBX) y, solo en la
-  primera instalación, ejecuta `setup/installer.php` como `asterisk`, que da al grupo Operator
-  acceso al panel y sus privilegios (si el administrador los retira después, una actualización no
-  los vuelve a dar). La base `control_panel_design` la instala `tlania-pbx`. Depende de
-  `tlania-framework (>= 5.0.0.31)`, `tlania-pbx`, `tlania-reports` (`paloSantoTrunk`) y
-  `tlaniapbx` (`phpagi-asmanager`).
-- **Seguridad:** se eliminaron `libs/utilities.php` (ejecutaba `asterisk -rx` con datos del
-  pedido, sin autenticación) y `libs/config.php`. El reinicio de estadísticas de cola pasa por
-  `index.php?action=resetQueueStats` (AMI `QueueReset`, nombre de cola validado) y los datos de
-  colas por `index.php?action=queueStats`, ambos detrás de la sesión. Toda acción POST exige el
-  token CSRF de la sesión (campo `control_panel_csrf` o cabecera `X-CSRF-Token`); GET solo lee.
-  Los nombres de miembros de cola y de paneles se muestran escapados.
-- **Permisos por acción:** privilegios del módulo `callcontrol` (originar, colgar, buzón de voz,
-  reiniciar colas) y `editlayout` (renombrar y redimensionar paneles, mover extensiones),
-  asignables por grupo en Permisos de grupo; administrador y Operator los tienen por omisión.
-- **PHP 8.5 y Asterisk 24:** el módulo corre sin avisos con `E_ALL`, usa `paloDB` (PDO) en lugar
-  de una ruta SQLite fija, y la vista en tiempo real se adapta a los eventos de Asterisk 24
-  (PJSIP, puentes, estacionamiento, ConfBridge).
-
-Las bibliotecas de interfaz (jQuery 1.8.3, Ember 1.5.1, Handlebars 1.3) siguen incluidas en el
-módulo; su actualización queda pendiente porque implica reescribir la interfaz.
-
-**Instalación:** `apt-get install tlania-control-panel` (o el `.deb` construido desde este
-repositorio con `dpkg-buildpackage -us -uc -b`).
-
-**Pruebas:** `TLANIA_DEB_DIR=<directorio con el .deb> bash tests/packaging_test.sh`,
-`php tests/web_actions_test.php` y `php tests/web_installer_test.php` (más las pruebas
-`tests/ami_*` y `tests/sse_*`). Como root, con `tlania-pbx`, `tlania-reports` y `tlaniapbx`
-instalados: `bash tests/deb_lifecycle_test.sh` (la CI aún no instala esos paquetes, por eso esa
-prueba está en `.github/ci/skip` y el paquete en `.github/ci/noinstall`).
-
-Construcción e instalación en Debian 13
-----
-
-```sh
-sudo apt-get build-dep ./
-dpkg-buildpackage -us -uc -b
-sudo apt-get install ../tlania-control-panel_*_all.deb
-```
-
-License
-----
-
-GPLv2 or Later
+GPLv2 o posterior. Texto oficial del aviso de licencia:
 
 >This program is free software; you can redistribute it and/or
 >modify it under the terms of the GNU General Public License
@@ -89,15 +94,31 @@ GPLv2 or Later
 >along with this program; if not, write to the Free Software
 >Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 
-### jQuery 3 (noviembre 2026)
+Ver también `LICENSE`, `NOTICE` y las cabeceras de cada archivo.
 
-Requiere `tlania-framework >= 5.0.0-11` (jQuery 3.7.1, jQuery UI 1.14.2). Ember 1.5.1 parchado para arrancar con jQuery 3; se eliminó la copia de jQuery 1.8.3 y las APIs obsoletas.
-- AMI: cada acción lleva un `ActionID` y espera su propia respuesta; una respuesta tardía ya no se toma como la de la acción siguiente.
-- Troncales PJSIP que registran contra un proveedor: el panel muestra el estado de ese registro saliente (antes aparecían sin estado si no tenían un contacto calificado).
+Los componentes de terceros incluidos conservan su propia licencia; la lista completa, con
+sus versiones y licencias, está en `THIRD_PARTY.md`.
 
-Créditos y licencia
+Aviso sobre terceros
 ----
 
-Tlania está basada en [Issabel](https://www.issabel.org/) y es software de código abierto. Este repositorio conserva las licencias y los avisos de copyright del software original (ver la etiqueta `License` del paquete y las cabeceras de cada archivo).
+Todos los nombres de productos y empresas son marcas comerciales™ o marcas registradas® de sus
+respectivos titulares; su uso no implica afiliación ni respaldo. ASTERISK y DAHDI son marcas
+registradas de Digium, Inc.
 
-La modernización de esta versión (AlmaLinux 10, PHP 8.5, Asterisk 24 y MariaDB 11.8) fue realizada por **Evert Daniel Romero Garrido** ([taniapbx@gmail.com](mailto:taniapbx@gmail.com)).
+Créditos
+----
+
+Tlania está basada en [Issabel 5](https://www.issabel.org/) y es software de código abierto.
+Este repositorio conserva las licencias y los avisos de copyright del software original.
+
+El panel incluye jQuery, Ember.js y Handlebars (licencia MIT), entre otros componentes listados
+en `THIRD_PARTY.md`.
+
+Tlania es desarrollada por **Evert Daniel Romero Garrido**
+([taniapbx@gmail.com](mailto:taniapbx@gmail.com)).
+
+Para agilizar su construcción, el proyecto se apoyó en **Claude Opus 5.5** a través de
+**Claude Code**, como asistente en: la actualización del código, la adaptación a la plataforma
+actual, el empaquetado, las pruebas automáticas, la revisión de seguridad, el instalador, la
+migración desde Issabel 5 y la documentación.
