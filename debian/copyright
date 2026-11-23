@@ -3,7 +3,7 @@ Upstream-Name: tlania-control-panel
 Upstream-Contact: Evert Daniel Romero Garrido <taniapbx@gmail.com>
 Source: https://github.com/tlaniapbx/tlania-control-panel
 Comment: Generated from LICENSE, NOTICE and THIRD_PARTY.md of the repository (R10).
- License of the component (RPM License field kept): GPL-2.0-only.
+ License of the component: GPL-2.0-only.
  Nothing was relicensed: every file keeps its original license and copyright header.
  Tlania is distributed with packages of Debian 13. Tlania is not Debian and is not
  endorsed by the Debian project.
