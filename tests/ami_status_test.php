@@ -64,6 +64,11 @@ guarded('startup enumeration', function () use ($status, &$st) {
     $resp = $status->createEmptyResponse();
     check_equal(TRUE, $status->findInitialStateDifferences($client, $resp), 'startup returns TRUE (keep listening)');
     check(count($resp['pbxchanges']) > 0, 'startup produces pbxchanges');
+    // the first SSE message carries every trunk of the trunks table (battery stage 11, FX-24)
+    $trunks = array();
+    foreach ($resp['pbxchanges'] as $c)
+        if ($c['objtype'] == 'iptrunks' && $c['changetype'] == 'create') $trunks[] = $c['channel'];
+    check_equal(array('PJSIP/trunk1', 'PJSIP/trunk2'), $trunks, 'startup pbxchanges create every trunk of the database');
     check_equal(array(), $GLOBALS['ami']->unexpected, 'startup sent only the scripted actions');
     check_equal(array(), $GLOBALS['ami']->script, 'startup consumed the whole script');
     $st = $status->getInternalState();
