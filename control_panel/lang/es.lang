@@ -59,5 +59,15 @@ $arrLangModule = array(
     "Queue statistics are not available" => "Las estadísticas de colas no están disponibles",
     "Hang up the active call of this extension?" => "¿Colgar la llamada activa de esta extensión?",
     "Reset the statistics of this queue?" => "¿Reiniciar las estadísticas de esta cola?",
+    "Invalid source for call" => "Origen de llamada no válido",
+    "Invalid target for call" => "Destino de llamada no válido",
+    "(internal) failed to Originate call" => "(interno) no se pudo originar la llamada",
+    "(internal) Failed to list channels" => "(interno) No se pudieron listar los canales",
+    "No active channels for target" => "No hay canales activos para el destino",
+    "(internal) Failed to hangup active channel for target" => "(interno) No se pudo colgar el canal activo del destino",
+    "Invalid queue" => "Cola no válida",
+    "(internal) Failed to reset queue statistics" => "(interno) No se pudieron reiniciar las estadísticas de la cola",
+    "(internal) Failed to read queue status" => "(interno) No se pudo leer el estado de la cola",
+    "Failed to query dialchannel for source extension" => "No se pudo consultar el canal de marcado de la extensión de origen",
 );
 ?>

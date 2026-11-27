@@ -1,3 +1,12 @@
+tlania-control-panel (5.0.0.10) trixie; urgency=medium
+
+  * Spanish for the error messages of paloControlPanelUtils (invalid call
+    source, target or queue, and the internal AMI failures). New
+    tests/lang_es_coverage_test.php checks every string of the panel has a
+    Spanish entry.
+
+ -- Evert Daniel Romero Garrido <taniapbx@gmail.com>  Fri, 27 Nov 2026 09:29:20 +0000
+
 tlania-control-panel (5.0.0.9) trixie; urgency=medium
 
   * Maintainer is the official project identity (FX-51); Homepage, Vcs and
