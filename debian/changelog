@@ -5,14 +5,14 @@ tlania-control-panel (5.0.0.10) trixie; urgency=medium
     tests/lang_es_coverage_test.php checks every string of the panel has a
     Spanish entry.
 
- -- Evert Daniel Romero Garrido <taniapbx@gmail.com>  Fri, 27 Nov 2026 09:29:20 +0000
+ -- Evert Daniel Romero Garrido <tlaniapbx@gmail.com>  Fri, 27 Nov 2026 09:29:20 +0000
 
 tlania-control-panel (5.0.0.9) trixie; urgency=medium
 
   * Maintainer is the official project identity (FX-51); Homepage, Vcs and
     Source fields point at github.com/tlaniapbx.
 
- -- Evert Daniel Romero Garrido <taniapbx@gmail.com>  Mon, 23 Nov 2026 04:13:19 +0000
+ -- Evert Daniel Romero Garrido <tlaniapbx@gmail.com>  Mon, 23 Nov 2026 04:13:19 +0000
 
 tlania-control-panel (5.0.0.8) trixie; urgency=medium
 
@@ -26,4 +26,4 @@ tlania-control-panel (5.0.0.8) trixie; urgency=medium
     /usr/share/tlania/module_installer/tlania-control-panel.
   * The Obsoletes/Provides of the old package name are dropped (R3).
 
- -- Evert Daniel Romero Garrido <taniapbx@gmail.com>  Sun, 22 Nov 2026 05:41:38 -0600
+ -- Evert Daniel Romero Garrido <tlaniapbx@gmail.com>  Sun, 22 Nov 2026 05:41:38 -0600
