@@ -2,7 +2,7 @@
 if (!Function.prototype.bind) {
 	Function.prototype.bind = function (oThis) {
 		if (typeof this !== "function") {
-			// closest thing possible to the ECMAScript 5 internal IsCallable function
+			// lo más cercano posible a la función interna IsCallable de ECMAScript 5
 			throw new TypeError("Function.prototype.bind - what is trying to be bound is not callable");
 		}
 
@@ -36,9 +36,9 @@ function verificar_error_session(respuesta)
 	}
 }
 
-/* POST to an index.php action of this module with the session CSRF token
- * (var_init.CSRF_TOKEN). The callback receives the JSON answer; a rejected
- * request (HTTP 403/405) or a network error arrives as {status: 'error'}. */
+/* Envía un POST a una acción de index.php de este módulo con el token CSRF de la sesión
+ * (var_init.CSRF_TOKEN). La función de retorno recibe la respuesta JSON; una petición
+ * rechazada (HTTP 403/405) o un error de red llega como {status: 'error'}. */
 function controlPanelPost(params, callback)
 {
 	var token = var_init['CSRF_TOKEN'];
@@ -68,7 +68,7 @@ function controlPanelPost(params, callback)
 	});
 }
 
-/* CSS attribute selector value: quotes and backslashes cannot end it early. */
+/* Valor del selector de atributo CSS: las comillas y las barras invertidas no pueden terminarlo antes de tiempo. */
 function cssAttrValue(s)
 {
 	s = String(s);
@@ -764,8 +764,8 @@ $(document).ready(function() {
 		cursor:		'crosshair',
 		zIndex:		990,
 		
-		// Double click hangs up the active call of the extension, after a
-		// confirmation (an accidental double click must not drop a call).
+		// El doble clic cuelga la llamada activa de la extensión, tras una
+		// confirmación (un doble clic accidental no debe cortar una llamada).
 		doubleClick: function (event) {
 			var targetExtension = this.get('context');
 			if (targetExtension.get('trunkstate') == 'Down') return;
@@ -894,7 +894,7 @@ $(document).ready(function() {
 				this.longPoll = null;
 			}
 			
-			// The page is unloading: sendBeacon survives it, an XHR may not.
+			// La página se está descargando: sendBeacon sobrevive a ello, un XHR puede no hacerlo.
 			if (navigator.sendBeacon && window.FormData) {
 				var fd = new FormData();
 				fd.append('menu', module_name);
@@ -1152,23 +1152,23 @@ $(document).ready(function() {
 
 function initializeJQueryUIViews()
 {
-	// Put jQuery UI inside its own namespace
+	// Colocar jQuery UI dentro de su propio espacio de nombres
 	JQ = {};
 
-	// Create a new mixin for jQuery UI widgets using the Ember
-	// mixin syntax.
+	// Crear un nuevo mixin para los widgets de jQuery UI con la sintaxis
+	// de mixins de Ember.
 	JQ.Widget = Em.Mixin.create({
-	  // When Ember creates the view's DOM element, it will call this
-	  // method.
+	  // Cuando Ember crea el elemento DOM de la vista, llamará a este
+	  // método.
 	  didInsertElement: function() {
-		// Make jQuery UI options available as Ember properties
+		// Hacer que las opciones de jQuery UI estén disponibles como propiedades de Ember
 	    var options = this._gatherOptions();
 
-	    // Make sure that jQuery UI events trigger methods on this view.
+	    // Asegurar que los eventos de jQuery UI activen métodos en esta vista.
 	    this._gatherEvents(options);
 
-	    // Create a new instance of the jQuery UI widget based on its `uiType`
-	    // and the current element.
+	    // Crear una nueva instancia del widget de jQuery UI a partir de su `uiType`
+	    // y del elemento actual.
 	    //var ui = jQuery.ui[this.get('uiType')](options, this.get('element'));
 	    var uiType = this.get('uiType');
 	    var ui = this.$();
@@ -1180,18 +1180,18 @@ function initializeJQueryUIViews()
 	    	ui = ui[uiType](options);
 	    }
 
-	    // Save off the instance of the jQuery UI widget as the `ui` property
-	    // on this Ember view.
+	    // Guardar la instancia del widget de jQuery UI como la propiedad `ui`
+	    // de esta vista de Ember.
 	    this.set('ui', ui);
 	  },
 
-	  // When Ember tears down the view's DOM element, it will call
-	  // this method.
+	  // Cuando Ember desmonta el elemento DOM de la vista, llamará a
+	  // este método.
 	  willDestroyElement: function() {
 		var ui = this.get('ui');
 	    if (ui) {
-	      // Tear down any observers that were created to make jQuery UI
-	      // options available as Ember properties.
+	      // Desmontar los observadores que se crearon para que las opciones de jQuery UI
+	      // estén disponibles como propiedades de Ember.
 	      var observers = this._observers;
 	      for (var prop in observers) {
 	        if (observers.hasOwnProperty(prop)) {
@@ -1209,22 +1209,22 @@ function initializeJQueryUIViews()
 	    }
 	  },
 
-	  // Each jQuery UI widget has a series of options that can be configured.
-	  // For instance, to disable a button, you call
-	  // `button.options('disabled', true)` in jQuery UI. To make this compatible
-	  // with Ember bindings, any time the Ember property for a
-	  // given jQuery UI option changes, we update the jQuery UI widget.
+	  // Cada widget de jQuery UI tiene una serie de opciones que se pueden configurar.
+	  // Por ejemplo, para deshabilitar un botón, se llama a
+	  // `button.options('disabled', true)` en jQuery UI. Para que esto sea compatible
+	  // con los enlaces (bindings) de Ember, cada vez que la propiedad de Ember de una
+	  // opción dada de jQuery UI cambia, se actualiza el widget de jQuery UI.
 	  _gatherOptions: function() {
 	    var uiOptions = this.get('uiOptions'), options = {};
 
-	    // The view can specify a list of jQuery UI options that should be treated
-	    // as Ember properties.
+	    // La vista puede especificar una lista de opciones de jQuery UI que deben tratarse
+	    // como propiedades de Ember.
 	    if (uiOptions != null) uiOptions.forEach(function(key) {
 	      options[key] = this.get(key);
 
-	      // Set up an observer on the Ember property. When it changes,
-	      // call jQuery UI's `setOption` method to reflect the property onto
-	      // the jQuery UI widget.
+	      // Configurar un observador sobre la propiedad de Ember. Cuando cambia,
+	      // se llama al método `setOption` de jQuery UI para reflejar la propiedad en
+	      // el widget de jQuery UI.
 	      var observer = function() {
 	        var value = this.get(key);
 	        var uiType = this.get('uiType');
@@ -1234,7 +1234,7 @@ function initializeJQueryUIViews()
 
 	      this.addObserver(key, observer);
 
-	      // Insert the observer in a Hash so we can remove it later.
+	      // Insertar el observador en un Hash para poder eliminarlo después.
 	      this._observers = this._observers || {};
 	      this._observers[key] = observer;
 	    }, this);
@@ -1242,12 +1242,12 @@ function initializeJQueryUIViews()
 	    return options;
 	  },
 
-	  // Each jQuery UI widget has a number of custom events that they can
-	  // trigger. For instance, the progressbar widget triggers a `complete`
-	  // event when the progress bar finishes. Make these events behave like
-	  // normal Ember events. For instance, a subclass of JQ.ProgressBar
-	  // could implement the `complete` method to be notified when the jQuery
-	  // UI widget triggered the event.
+	  // Cada widget de jQuery UI tiene varios eventos personalizados que pueden
+	  // dispararse. Por ejemplo, el widget progressbar dispara un evento `complete`
+	  // cuando la barra de progreso termina. Hacer que estos eventos se comporten como
+	  // eventos normales de Ember. Por ejemplo, una subclase de JQ.ProgressBar
+	  // podría implementar el método `complete` para ser notificada cuando el
+	  // widget de jQuery UI disparó el evento.
 	  _gatherEvents: function(options) {
 	    var uiEvents = this.get('uiEvents') || [], self = this;
 
@@ -1255,16 +1255,16 @@ function initializeJQueryUIViews()
 	      var callback = self[event];
 
 	      if (callback) {
-	        // You can register a handler for a jQuery UI event by passing
-	        // it in along with the creation options. Update the options hash
-	        // to include any event callbacks.
+	        // Se puede registrar un manejador para un evento de jQuery UI pasándolo
+	        // junto con las opciones de creación. Se actualiza el hash de opciones
+	        // para incluir cualquier función de retorno de eventos.
 	        options[event] = function(event, ui) { return callback.call(self, event, ui); };
 	      }
 	    });
 	  }
 	});
 	/*
-	// Create a new Ember view for the jQuery UI Button widget
+	// Crear una nueva vista de Ember para el widget Button de jQuery UI
 	JQ.Button = Em.View.extend(JQ.Widget, {
 	  uiType: 'button',
 	  uiOptions: ['label', 'disabled'],
@@ -1272,12 +1272,12 @@ function initializeJQueryUIViews()
 	  tagName: 'button'
 	});
 	
-	// Create a new Ember view for the jQuery UI Buttonset widget
+	// Crear una nueva vista de Ember para el widget Buttonset de jQuery UI
 	JQ.ButtonSet = Em.View.extend(JQ.Widget, {
 	  uiType: 'buttonset'
 	  //uiOptions: ['label', 'disabled']
 	});
-	// Create a new Ember view for the jQuery UI Progress Bar widget
+	// Crear una nueva vista de Ember para el widget Progress Bar de jQuery UI
 	JQ.ProgressBar = Em.View.extend(JQ.Widget, {
 	  uiType: 'progressbar',
 	  uiOptions: ['value', 'max'],
@@ -1428,8 +1428,8 @@ let solicitudEnCurso = false;
 let ultimoTiempoSolicitud = 0;
 let queueRefreshTimer = null;
 
-/* Queue statistics (answered, abandoned, members) from index.php?action=queueStats.
- * Rate-limited to one request every 2 seconds, refreshed every 5 minutes. */
+/* Estadísticas de una cola (contestadas, abandonadas, miembros) desde index.php?action=queueStats.
+ * Limitado a una petición cada 2 segundos, actualizado cada 5 minutos. */
 function refreshQueues() {
     if (queueRefreshTimer == null) {
         queueRefreshTimer = setInterval(refreshQueues, 300000);
@@ -1467,7 +1467,7 @@ function refreshQueues() {
     });
 }
 
-/* Element built from constant markup (no data from the PBX in it). */
+/* Elemento construido con marcado constante (no contiene datos de la PBX). */
 function markupNode(html) {
     const t = document.createElement('template');
     t.innerHTML = html;
@@ -1524,7 +1524,7 @@ function actualizarUI(data) {
     });
 }
 
-/* Status icon plus "location - name" of a queue member, as text nodes. */
+/* Icono de estado más "ubicación - nombre" de un miembro de cola, como nodos de texto. */
 function fillAgentNode(node, status, text) {
     node.textContent = '';
     node.appendChild(markupNode(status.circleHTML));
@@ -1626,8 +1626,8 @@ function memberStatus(status, paused) {
 }
 
 
-/* Reset the statistics of a queue (idattr "QUEUE/<name>") through
- * index.php?action=resetQueueStats (AMI QueueReset), then reload them. */
+/* Reinicia las estadísticas de una cola (idattr "QUEUE/<nombre>") mediante
+ * index.php?action=resetQueueStats (AMI QueueReset) y luego las vuelve a cargar. */
 function refreshQueueParameters(queue) {
     var coincidencias = String(queue).match(/\/(.+)/);
     var cleanQueue = coincidencias ? coincidencias[1] : null;

@@ -18,12 +18,12 @@
 #
 # SPDX-FileCopyrightText: 2026 Evert Daniel Romero Garrido <tlaniapbx@gmail.com>
 # SPDX-License-Identifier: GPL-2.0-or-later
-# R3 on the built .deb of this repository: no Provides/Replaces/Breaks/Conflicts, and no
-# package relation names a package of the old brand (the spec Obsoletes/Provides lines are
-# dropped, not translated). The old names appear only on the line of the R3 check (the brand
-# gate keeps that line in tests/). Packages: $TLANIA_DEB_DIR (exported by
-# .github/ci/deb13.sh). Fails, never skips, when it is unset.
-# Usage: TLANIA_DEB_DIR=<dir with the .deb> bash tests/deb_relations_test.sh
+# Verificación de relaciones del .deb construido de este repositorio: sin Provides/Replaces/Breaks/Conflicts, y ninguna
+# relación de paquete nombra un paquete de la marca anterior (las líneas Obsoletes/Provides del spec se
+# eliminan, no se traducen). Los nombres antiguos aparecen solo en la línea de esa verificación (la compuerta
+# de marca conserva esa línea en tests/). Paquetes: $TLANIA_DEB_DIR (exportado por
+# .github/ci/deb13.sh). Falla, nunca omite, cuando no está definido.
+# Uso: TLANIA_DEB_DIR=<directorio con el .deb> bash tests/deb_relations_test.sh
 set -u
 top=$(cd "$(dirname "$0")/.." && pwd)
 pass=0; fail=0

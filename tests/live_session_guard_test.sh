@@ -18,10 +18,10 @@
 #
 # SPDX-FileCopyrightText: 2026 Evert Daniel Romero Garrido <tlaniapbx@gmail.com>
 # SPDX-License-Identifier: GPL-2.0-or-later
-# Live check (T4.7 of the Tlania plan): without a session the Operator Panel API and its
-# PHP libs/configs are not reachable. Runs against a real server; skipped without PANEL_URL.
+# Verificación en vivo: sin una sesión, la API del Panel del Operador y sus
+# bibliotecas y configuraciones PHP no son accesibles. Se ejecuta contra un servidor real; se omite sin PANEL_URL.
 #   PANEL_URL=https://<server> bash tests/live_session_guard_test.sh
-# Static JS/CSS assets stay public on purpose (no data in them).
+# Los recursos estáticos de JS/CSS permanecen públicos a propósito (no contienen datos).
 [ -n "${PANEL_URL:-}" ] || { echo "SKIP: set PANEL_URL=https://<server> to run"; exit 0; }
 fail=0
 check() { if [ "$2" = "$3" ]; then echo "PASS: $1"; else echo "FAIL: $1 (got '$2', want '$3')"; fail=1; fi; }

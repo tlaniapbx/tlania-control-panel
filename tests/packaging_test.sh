@@ -18,13 +18,13 @@
 #
 # SPDX-FileCopyrightText: 2026 Evert Daniel Romero Garrido <tlaniapbx@gmail.com>
 # SPDX-License-Identifier: GPL-2.0-or-later
-# shellcheck disable=SC2016,SC2317,SC2034  # dcheck() evaluates its condition text later, in eval (variables are read there)
-# Built .deb of tlania-control-panel (R2-R5, R9; T15.4c) plus static checks of menu.xml,
-# setup/installer.php and the module sources. Package checks read the package itself with
-# dpkg-deb (no spec parsing). Packages: $TLANIA_DEB_DIR (exported by .github/ci/deb13.sh).
-# Fails, never skips, when it is unset.
-# Usage: TLANIA_DEB_DIR=<dir with the .deb> bash tests/packaging_test.sh
-#        CP_REPO=<another copy> TLANIA_DEB_DIR=... bash tests/packaging_test.sh
+# shellcheck disable=SC2016,SC2317,SC2034  # dcheck() evalúa el texto de su condición más tarde, con eval (ahí se leen las variables)
+# .deb construido de tlania-control-panel más verificaciones estáticas de menu.xml,
+# setup/installer.php y las fuentes del módulo. Las verificaciones del paquete leen el propio paquete con
+# dpkg-deb (sin analizar el spec). Paquetes: $TLANIA_DEB_DIR (exportado por .github/ci/deb13.sh).
+# Falla, nunca omite, cuando no está definido.
+# Uso: TLANIA_DEB_DIR=<directorio con el .deb> bash tests/packaging_test.sh
+#        CP_REPO=<otra copia> TLANIA_DEB_DIR=... bash tests/packaging_test.sh
 set -u
 
 REPO=${CP_REPO:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}
@@ -36,11 +36,11 @@ TPL=$MODULE/themes/default/panel.tpl
 fails=0; passes=0
 pass() { echo "PASS: $*"; passes=$((passes + 1)); }
 fail() { echo "FAIL: $*"; fails=$((fails + 1)); }
-# check "description" command...: PASS when the command succeeds
+# check "descripción" comando...: PASS cuando el comando tiene éxito
 check() { local d=$1; shift; if "$@" >/dev/null 2>&1; then pass "$d"; else fail "$d"; fi; }
-# refute "description" command...: PASS when the command fails (pattern absent)
+# refute "descripción" comando...: PASS cuando el comando falla (patrón ausente)
 refute() { local d=$1; shift; if "$@" >/dev/null 2>&1; then fail "$d"; else pass "$d"; fi; }
-# dcheck "description" 'condition': PASS when the condition text, evaluated, succeeds
+# dcheck "descripción" 'condición': PASS cuando el texto de la condición, evaluado, tiene éxito
 dcheck() { if eval "$2" >/dev/null 2>&1; then pass "$1"; else fail "$1"; fi; }
 finish() { echo "tests: pass=$passes fail=$fails"; [ "$fails" -eq 0 ]; exit $?; }
 
@@ -86,7 +86,7 @@ while IFS= read -r f; do
 done < <(find "$MODULE" "$REPO/setup" -name '*.php' -o -name '*.lang' | sort)
 
 
-# --- the built package -------------------------------------------------------------------------
+# --- el paquete construido -------------------------------------------------------------------------
 P=tlania-control-panel
 [ -n "${TLANIA_DEB_DIR:-}" ] || { fail "TLANIA_DEB_DIR names the directory of the built packages"; finish; }
 ver=$(dpkg-parsechangelog -l "$REPO/debian/changelog" -S Version 2>/dev/null)
@@ -99,7 +99,7 @@ has()   { awk '{ print $3 }' "$T/list" | grep -qx "$1"; }
 field() { dpkg-deb -f "$deb" "$1"; }
 inst=/usr/share/tlania/module_installer/$P
 
-# control fields (D24, R2, R3)
+# campos de control
 dcheck "version continues the RPM line (5.0.0-7 -> 5.0.0.8 or later)" 'dpkg --compare-versions "$ver" ge 5.0.0.8'
 dcheck "changelog distribution trixie" '[ "$(dpkg-parsechangelog -l "$REPO/debian/changelog" -S Distribution)" = trixie ]'
 dcheck "source format 3.0 (native)" '[ "$(cat "$REPO/debian/source/format")" = "3.0 (native)" ]'
@@ -114,7 +114,7 @@ dcheck "Depends: tlania-pbx (>= 5.0.0.20) (control_panel_design database, pbxcon
 dcheck "Depends: tlania-reports (>= 5.0.0.14) (paloSantoTrunk.class.php)" 'grep -q "tlania-reports (>= 5.0.0.14)" <<< "$dep"'
 dcheck "Depends: tlaniapbx (>= 2.12.0.27) (AGI_AsteriskManager)" 'grep -q "tlaniapbx (>= 2.12.0.27)" <<< "$dep"'
 
-# contents (R7, R9, D25)
+# contenido
 dcheck "installer directory without version: menu.xml, module.conf, setup/installer.php" \
     'has "$inst/menu.xml" && has "$inst/module.conf" && has "$inst/setup/installer.php"'
 dcheck "module files under /var/www/html/modules/control_panel" 'has /var/www/html/modules/control_panel/index.php'
@@ -130,7 +130,7 @@ dcheck "no executable file (PHP run by php-fpm or php, data files)" '! awk "\$1 
 dcheck "no conffiles" '[ ! -s "$T/ctl/conffiles" ]'
 dcheck "no triggers file (a module never declares interest, R5)" '[ ! -e "$T/ctl/triggers" ]'
 
-# maintainer scripts (R4, R5): only the postrm purge request
+# scripts de mantenedor: solo la solicitud de purga de postrm
 dcheck "no postinst/prerm of its own (debhelper adds none either)" '[ ! -e "$T/ctl/postinst" ] && [ ! -e "$T/ctl/prerm" ]'
 for s in preinst postinst prerm postrm; do
     [ -f "$T/ctl/$s" ] || continue

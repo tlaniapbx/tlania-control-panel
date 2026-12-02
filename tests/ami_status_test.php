@@ -85,7 +85,7 @@ guarded('startup enumeration', function () use ($status, &$st) {
     $resp = $status->createEmptyResponse();
     check_equal(TRUE, $status->findInitialStateDifferences($client, $resp), 'startup returns TRUE (keep listening)');
     check(count($resp['pbxchanges']) > 0, 'startup produces pbxchanges');
-    // the first SSE message carries every trunk of the trunks table (battery stage 11, FX-24)
+    // el primer mensaje SSE lleva cada troncal de la tabla de troncales
     $trunks = array();
     foreach ($resp['pbxchanges'] as $c)
         if ($c['objtype'] == 'iptrunks' && $c['changetype'] == 'create') $trunks[] = $c['channel'];
