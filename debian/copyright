@@ -2,9 +2,9 @@ Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: tlania-control-panel
 Upstream-Contact: Evert Daniel Romero Garrido <tlaniapbx@gmail.com>
 Source: https://github.com/tlaniapbx/tlania-control-panel
-Comment: Generated from LICENSE, NOTICE and THIRD_PARTY.md of the repository (R10).
- License of the component: GPL-2.0-only.
- Nothing was relicensed: every file keeps its original license and copyright header.
+Comment: Generado a partir de LICENSE, NOTICE y THIRD_PARTY.md del repositorio.
+ Licencia del componente: GPL-2.0-only.
+ No se relicenció nada: cada archivo conserva su licencia y su encabezado de copyright originales.
  Tlania is distributed with packages of Debian 13. Tlania is not Debian and is not
  endorsed by the Debian project.
 
