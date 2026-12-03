@@ -1,13 +1,13 @@
 #!/bin/sh
 # postrm de tlania-control-panel. Al remover (remove) y al actualizar (upgrade) se conservan todas las bases de datos y archivos
-# (la fase del framework retira los menús al remover). Al purgar (purge) se solicita a la fase del framework concluir
+# (el procesamiento de módulos del framework retira los menús al remover). Al purgar (purge) se solicita al procesamiento de módulos del framework concluir
 # el registro del módulo; el diseño del panel reside en la base de datos control_panel_design de
 # tlania-pbx. No se asume que haya nada más instalado aquí.
 set -e
 
 case "$1" in
     purge)
-        # solicitud de purga para la fase del framework tlania-framework (los datos se eliminan solo al purgar)
+        # solicitud de purga para el procesamiento de módulos de tlania-framework (los datos se eliminan solo al purgar)
         if [ -d /var/lib/tlania/modules ]; then
             : > /var/lib/tlania/modules/tlania-control-panel.purge
             if command -v dpkg-trigger >/dev/null; then

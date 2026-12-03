@@ -45,7 +45,7 @@ T=$(mktemp -d)
 # los paquetes de Tlania de los que depende este paquete, salvo que estén instalados: tlania-pbx (crea el
 # menú pbxconfig bajo el cual va el panel) y tlania-reports se construyen desde los clones hermanos junto
 # a este repositorio (el flujo deb13 los clona); tlaniapbx depende (Depends) de tlania-asterisk, que
-# el flujo no construye, por lo que es un paquete de sustitución vacío (la fase de módulos no lo necesita), igual
+# el flujo no construye, por lo que es un paquete de sustitución vacío (el procesamiento de módulos no lo necesita), igual
 # que tlania-pbx y tlania-reports cuando falta su clon.
 installed() { dpkg-query -W -f='${Status}' "$1" 2>/dev/null | grep -q 'ok installed'; }
 stub() { # <paquete> <versión>: imprime el .deb de sustitución
