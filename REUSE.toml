@@ -86,6 +86,7 @@ path = [
   ".github/ci/skip",
   ".github/ci/standins",
   ".github/workflows/deb13.yml",
+  ".gitignore",
   ".gitleaks.toml",
   "CONTRIBUTING.md",
   "NOTICE",
