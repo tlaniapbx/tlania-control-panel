@@ -1500,7 +1500,7 @@ function actualizarUI(data) {
                 if (Array.isArray(queueData.Members)) {
                     const title = document.createElement('span');
                     const strong = document.createElement('strong');
-                    strong.textContent = 'Agents:';
+                    strong.textContent = arrLang_main['LBL_AGENTS'] + ':';
                     title.appendChild(strong);
                     queueAgentsDiv.appendChild(title);
                     queueAgentsDiv.appendChild(document.createElement('br'));
@@ -1513,10 +1513,10 @@ function actualizarUI(data) {
             const queueParameters = divConDataIDAttr.querySelector('.queueParameters');
             if (queueParameters) {
                 const div = document.createElement('div');
-                const answered = labeledCount('answered', 'Answered', queueData.Completed);
+                const answered = labeledCount('answered', arrLang_main['LBL_ANSWERED'], queueData.Completed);
                 answered.style.marginRight = '20px';
                 div.appendChild(answered);
-                div.appendChild(labeledCount('abandoned', 'Abandoned', queueData.Abandoned));
+                div.appendChild(labeledCount('abandoned', arrLang_main['LBL_ABANDONED'], queueData.Abandoned));
                 queueParameters.textContent = '';
                 queueParameters.appendChild(div);
             }
