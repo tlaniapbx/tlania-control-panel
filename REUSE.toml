@@ -164,6 +164,7 @@ path = [
   "tests/fixtures/ami/utils_originate.ami",
   "tests/fixtures/ami/utils_queue_reset.ami",
   "tests/fixtures/ami/utils_queue_status.ami",
+  "tests/help_es_test.php",
   "tests/jquery3_compat_test.php",
   "tests/lang_es_coverage_test.php",
   "tests/live_session_guard_test.sh",

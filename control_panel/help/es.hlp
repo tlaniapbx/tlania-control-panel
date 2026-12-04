@@ -5,12 +5,19 @@
     </header>
     <body>
         <h1>{$node_name}</h1>
-        <p align="Justify">La opción "Panel del Operador" del menú "PBX" permite administrar las operaciones telefónicas. Se puede controlar las llamadas entrantes, llamadas salientes, el orden en que son atendidas las llamadas, el área designada para atender las llamadas, etc.</p>
-<p align="Justify">Este módulo es útil para recepcionistas quienes tienen una vista general de las colas, conferencias, parqueo de llamadas, extensiones internas, troncales, etc. Además por medio de este módulo es posible iniciar una llamada o transferir una llamada arrastrando una extensión hacia otra, o incluir varias extensiones a un cuarto de conferencia, una cola, etc. Es posible también ver las extensiones ocupadas, el tiempo transcurrido de una llamada y el caller ID.</p>
+        <p align="Justify">La opción "Panel del Operador" del menú "PBX" muestra en tiempo real lo que pasa en la central telefónica: qué extensiones están libres u ocupadas, las llamadas en curso, las colas, las conferencias, las llamadas estacionadas y las troncales.</p>
+<p align="Justify">Es útil, por ejemplo, para la recepcionista: de un vistazo ve las extensiones internas, las colas, las salas de conferencia, el "Parqueo de Llamadas" y las troncales ("Troncales DAHDI" y "Troncales SIP/IAX"). En cada extensión ocupada se ve con quién habla, cuánto tiempo lleva la llamada y el número de quien llama (identificador de llamadas). Si coloca el puntero sobre el ícono de información de una extensión, verá su canal y su dirección IP; el ícono de sobre indica que tiene mensajes de voz nuevos.</p>
 
         <!-- Form to add images -->
         <div class="hlp_figures"><img src="../modules/{$node_id}/images/es_hlp_operator_panel.png" border="0" />
 	<p>Figura 1</p></div>
+	<h2>Qué puede hacer en el panel</h2>
+	<p><b>Llamar entre extensiones:</b> arrastre el ícono del teléfono de una extensión y suéltelo sobre el de otra. Tlania hace sonar la primera extensión y, cuando contestan, marca a la segunda.</p>
+	<p><b>Colgar una llamada:</b> haga doble clic en el ícono del teléfono de una extensión ocupada y confirme el mensaje "¿Colgar la llamada activa de esta extensión?".</p>
+	<p><b>Reiniciar las estadísticas de una cola:</b> en el recuadro de la cola, haga clic en el ícono de flechas circulares y confirme. Los contadores de llamadas contestadas y abandonadas vuelven a cero.</p>
+	<p><b>Organizar las áreas:</b> puede repartir las extensiones en las áreas "Área 1" a "Área 9", por ejemplo una por departamento: arrastre el recuadro de la extensión (no el ícono del teléfono) y suéltelo dentro del área. Para cambiar el nombre de un área haga clic en "[Editar Nombre]", escriba el nombre nuevo y haga clic en "Guardar".</p>
+	<p>El panel se actualiza solo; no necesita recargar la página para ver los cambios.</p>
+	<p>Para hacer llamadas, colgar o reiniciar estadísticas, su usuario necesita el permiso de control de llamadas; para cambiar nombres o áreas, el permiso de edición del diseño. Si no los tiene, verá el aviso "No está autorizado para realizar esta acción".</p>
 	<p></p>
     </body>
 </html>
