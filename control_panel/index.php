@@ -276,11 +276,20 @@ function handleHTML_mainReport($smarty, $module_name, $local_templates_dir)
         'LBL_QUEUE_NO_CALLERS'      =>  _tr('No Callers'),
         'LBL_CONF_PARTICIPANTS'     =>  _tr('Participant(s)'),
         'LBL_PARKED'                =>  _tr('Parked'),
+        'LBL_CONNECTED'             =>  _tr('Connected'),
+        'LBL_CONNECTING'            =>  _tr('Connecting...'),
+        'LBL_EXTENSIONS_ONLINE'     =>  _tr('Extensions Online'),
+        'LBL_EXTENSIONS_OFFLINE'    =>  _tr('Extensions Offline'),
+        'LBL_LINE'                  =>  _tr('Line'),
+        'LBL_QUEUE'                 =>  _tr('Queue'),
         'ARRLANG_MAIN'              =>  controlPanelJSForScript(array(
             'LBL_HIDE_ALL'      =>  _tr('Hide All'),
             'LBL_SHOW_ALL'      =>  _tr('Show All'),
             'LBL_CONFIRM_HANGUP'=>  _tr('Hang up the active call of this extension?'),
             'LBL_CONFIRM_RESET' =>  _tr('Reset the statistics of this queue?'),
+            'LBL_AGENTS'        =>  _tr('Agents'),
+            'LBL_ANSWERED'      =>  _tr('Answered'),
+            'LBL_ABANDONED'     =>  _tr('Abandoned'),
         )),
         'VAR_INIT'                  =>  controlPanelJSForScript(array(
             'ESTADO_CLIENTE_HASH'   =>  isset($_SESSION[$module_name]['estadoClienteHash'])
