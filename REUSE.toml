@@ -102,7 +102,6 @@ path = [
   "control_panel/images/chanspy.png",
   "control_panel/images/cliente.png",
   "control_panel/images/conference.png",
-  "control_panel/images/es_hlp_operator_panel.png",
   "control_panel/images/hangup.png",
   "control_panel/images/hlp_operator_panel.png",
   "control_panel/images/icon_trunk1.png",
@@ -181,3 +180,11 @@ precedence = "closest"
 SPDX-FileCopyrightText = ["NOASSERTION"]
 SPDX-License-Identifier = "LicenseRef-Tlania-Unresolved"
 
+# --- Screenshot of the Spanish web help, cropped from the Tlania manual captures (own work).
+[[annotations]]
+path = [
+  "control_panel/images/es_hlp_operator_panel.png",
+]
+precedence = "closest"
+SPDX-FileCopyrightText = "2026 Evert Daniel Romero Garrido <tlaniapbx@gmail.com>"
+SPDX-License-Identifier = "GPL-2.0-or-later"
