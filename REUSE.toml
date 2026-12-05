@@ -67,32 +67,10 @@ SPDX-FileCopyrightText = ["2026 Evert Daniel Romero Garrido <tlaniapbx@gmail.com
 SPDX-License-Identifier = "GPL-2.0-only"
 
 # Official Tlania logo and greca art: no per-asset license evidence (media-inventory MED-01); no license granted by this placeholder
-[[annotations]]
-path = [
-  "docs/images/cenefa-greca-escalonada-01.webp",
-  "docs/images/tlania-logo.webp",
-]
-precedence = "closest"
-SPDX-FileCopyrightText = ["Evert Daniel Romero Garrido (declared holder; creation not documented)"]
-SPDX-License-Identifier = "LicenseRef-Tlania-Unresolved"
-
 # Files with no header, notice or sidecar: license not determined (classes L/M); media and inherited UI images per media-inventory MED-12
 [[annotations]]
 path = [
-  ".github/ci/asroot",
-  ".github/ci/deb13.sh",
-  ".github/ci/deps",
-  ".github/ci/siblings",
-  ".github/ci/skip",
-  ".github/ci/standins",
-  ".github/workflows/deb13.yml",
-  ".gitignore",
-  ".gitleaks.toml",
-  "CONTRIBUTING.md",
-  "NOTICE",
   "README.md",
-  "SECURITY.md",
-  "THIRD_PARTY.md",
   "control_panel/help/en.hlp",
   "control_panel/help/es.hlp",
   "control_panel/images/agent-available.png",
@@ -126,14 +104,6 @@ path = [
   "control_panel/themes/default/js/javascript.js",
   "control_panel/themes/default/js/jquery.faq.js",
   "control_panel/themes/default/panel.tpl",
-  "debian/changelog",
-  "debian/control",
-  "debian/copyright",
-  "debian/rules",
-  "debian/source/format",
-  "debian/tlania-control-panel.install",
-  "debian/tlania-control-panel.lintian-overrides",
-  "debian/tlania-control-panel.postrm",
   "menu.xml",
   "module.conf",
   "tests/ami_manager_test.php",
@@ -168,7 +138,6 @@ path = [
   "tests/lang_es_coverage_test.php",
   "tests/live_session_guard_test.sh",
   "tests/no_external_endpoints_test.sh",
-  "tests/no_issabel/keep.txt",
   "tests/no_issabel/no_issabel_check.py",
   "tests/no_issabel_test.sh",
   "tests/packaging_test.sh",
@@ -188,3 +157,46 @@ path = [
 precedence = "closest"
 SPDX-FileCopyrightText = "2026 Evert Daniel Romero Garrido <tlaniapbx@gmail.com>"
 SPDX-License-Identifier = "GPL-2.0-or-later"
+
+# --- UL-058, decisión del propietario D-B (2026-12-04): historial solo de Tlania; no existe repositorio de origen
+# con el que compararlo: son archivos creados por Tlania (empaquetado, CI y documentación). Licencia del
+# repositorio y titular de Tlania. Registro: tlania-distro docs/legal/LICENSE-POLICY.md, sección 6.
+[[annotations]]
+path = [
+  ".github/ci/asroot",
+  ".github/ci/deb13.sh",
+  ".github/ci/deps",
+  ".github/ci/siblings",
+  ".github/ci/skip",
+  ".github/ci/standins",
+  ".github/workflows/deb13.yml",
+  ".gitignore",
+  ".gitleaks.toml",
+  "CONTRIBUTING.md",
+  "NOTICE",
+  "SECURITY.md",
+  "THIRD_PARTY.md",
+  "debian/changelog",
+  "debian/control",
+  "debian/copyright",
+  "debian/rules",
+  "debian/source/format",
+  "debian/tlania-control-panel.install",
+  "debian/tlania-control-panel.lintian-overrides",
+  "debian/tlania-control-panel.postrm",
+  "tests/no_issabel/keep.txt",
+]
+precedence = "closest"
+SPDX-FileCopyrightText = "2026 Evert Daniel Romero Garrido <tlaniapbx@gmail.com>"
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
+# --- UL-058, decisión del propietario D-D (2026-12-04): logotipo y arte de grecas de Tlania (MED-01). Registro:
+# tlania-distro docs/legal/LICENSE-POLICY.md, sección 6.
+[[annotations]]
+path = [
+  "docs/images/cenefa-greca-escalonada-01.webp",
+  "docs/images/tlania-logo.webp",
+]
+precedence = "closest"
+SPDX-FileCopyrightText = "2026 Evert Daniel Romero Garrido <tlaniapbx@gmail.com>"
+SPDX-License-Identifier = "CC-BY-SA-4.0"
