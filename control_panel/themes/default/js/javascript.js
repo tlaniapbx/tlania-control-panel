@@ -1573,49 +1573,55 @@ function refreshAgents(member) {
 }
 
 
+/* Texto traducido (arrLang_main) del estado de un agente, escapado para un atributo HTML */
+function memberStatusLabel(key) {
+    return String(arrLang_main[key] || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;')
+        .replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
 function memberStatus(status, paused) {
     if (paused !== "0" && status !== "5") {
         return {
             statusImage: "<i class='fa fa-pause' style='padding-right:4px; padding-left:1px; font-size:13px'></i>",
-            circleHTML: '<div class="circle green" title="En Pausa (DND Agent)"></i></div>'
+            circleHTML: '<div class="circle green" title="' + memberStatusLabel('LBL_MEMBER_PAUSED') + '"></i></div>'
         };
     }
 
     switch (status) {
         case '1':
             return {
-                statusImage: '<img src="/modules/'+module_name+'/images/agent-available.png" alt="Disponible" style="padding-right:1px;"/>',
-                circleHTML: '<span class="circle green" title="Disponible"></span>'
+                statusImage: '<img src="/modules/'+module_name+'/images/agent-available.png" alt="' + memberStatusLabel('LBL_MEMBER_AVAILABLE') + '" style="padding-right:1px;"/>',
+                circleHTML: '<span class="circle green" title="' + memberStatusLabel('LBL_MEMBER_AVAILABLE') + '"></span>'
             };
         case '2':
             return {
-                statusImage: '<img src="/modules/'+module_name+'/images/agent-busy.png" alt="Ocupado" style="padding-right:1px;"/>',
-                circleHTML: '<div class="circle orange" title="Ocupado"></div>'
+                statusImage: '<img src="/modules/'+module_name+'/images/agent-busy.png" alt="' + memberStatusLabel('LBL_MEMBER_BUSY') + '" style="padding-right:1px;"/>',
+                circleHTML: '<div class="circle orange" title="' + memberStatusLabel('LBL_MEMBER_BUSY') + '"></div>'
             };
         case '4':
             return {
-                statusImage: '<img src="/modules/'+module_name+'/images/agent-busy.png" alt="Invalidado" style="padding-right:1px;"/>',
-                circleHTML: '<div class="circle strong-red" title="Invalidado"></div>'
+                statusImage: '<img src="/modules/'+module_name+'/images/agent-busy.png" alt="' + memberStatusLabel('LBL_MEMBER_INVALID') + '" style="padding-right:1px;"/>',
+                circleHTML: '<div class="circle strong-red" title="' + memberStatusLabel('LBL_MEMBER_INVALID') + '"></div>'
             };
         case '5':
             return {
-                statusImage: '<img src="/modules/'+module_name+'/images/agent-disconected.png" alt="Desconectado" style="padding-right:1px;"/>',
-                circleHTML: '<div class="circle strong-red" title="Desconectado"></div>'
+                statusImage: '<img src="/modules/'+module_name+'/images/agent-disconected.png" alt="' + memberStatusLabel('LBL_MEMBER_UNAVAILABLE') + '" style="padding-right:1px;"/>',
+                circleHTML: '<div class="circle strong-red" title="' + memberStatusLabel('LBL_MEMBER_UNAVAILABLE') + '"></div>'
             };
         case '6':
             return {
-                statusImage: '<img src="/modules/'+module_name+'/images/agent-ringing.gif" alt="Ringeando" style="padding-right:1px;"/>',
-                circleHTML: '<div class="circle yellow" title="Ringeando"></div>'
+                statusImage: '<img src="/modules/'+module_name+'/images/agent-ringing.gif" alt="' + memberStatusLabel('LBL_MEMBER_RINGING') + '" style="padding-right:1px;"/>',
+                circleHTML: '<div class="circle yellow" title="' + memberStatusLabel('LBL_MEMBER_RINGING') + '"></div>'
             };
         case '7':
             return {
-                statusImage: '<img src="/modules/'+module_name+'/images/agent-busy.png" alt="Ring In Use" style="padding-right:1px;"/>',
-                circleHTML: '<div class="circle orange-yellow" title="Ring In Use"></div>'
+                statusImage: '<img src="/modules/'+module_name+'/images/agent-busy.png" alt="' + memberStatusLabel('LBL_MEMBER_RINGINUSE') + '" style="padding-right:1px;"/>',
+                circleHTML: '<div class="circle orange-yellow" title="' + memberStatusLabel('LBL_MEMBER_RINGINUSE') + '"></div>'
             };
         case '8':
             return {
                 statusImage: "<i class='fa fa-stop' style='padding-right:4px; padding-left:1px; font-size:13px'></i>",
-                circleHTML: '<div class="circle orange" title="Agent On Hold"></div>'
+                circleHTML: '<div class="circle orange" title="' + memberStatusLabel('LBL_MEMBER_ONHOLD') + '"></div>'
             };
         default:
             return {

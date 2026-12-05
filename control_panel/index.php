@@ -290,6 +290,14 @@ function handleHTML_mainReport($smarty, $module_name, $local_templates_dir)
             'LBL_AGENTS'        =>  _tr('Agents'),
             'LBL_ANSWERED'      =>  _tr('Answered'),
             'LBL_ABANDONED'     =>  _tr('Abandoned'),
+            'LBL_MEMBER_PAUSED'   =>  _tr('Paused'),
+            'LBL_MEMBER_AVAILABLE'=>  _tr('Available'),
+            'LBL_MEMBER_BUSY'     =>  _tr('Busy'),
+            'LBL_MEMBER_INVALID'  =>  _tr('Invalid'),
+            'LBL_MEMBER_UNAVAILABLE'=>  _tr('Unavailable'),
+            'LBL_MEMBER_RINGING'  =>  _tr('Ringing'),
+            'LBL_MEMBER_RINGINUSE'=>  _tr('Ringing (in use)'),
+            'LBL_MEMBER_ONHOLD'   =>  _tr('On hold'),
         )),
         'VAR_INIT'                  =>  controlPanelJSForScript(array(
             'ESTADO_CLIENTE_HASH'   =>  isset($_SESSION[$module_name]['estadoClienteHash'])
