@@ -46,5 +46,13 @@ $arrLangModule=array(
 'Queue statistics are not available' => 'Queue statistics are not available',
 'Hang up the active call of this extension?' => 'Hang up the active call of this extension?',
 'Reset the statistics of this queue?' => 'Reset the statistics of this queue?',
+'Paused' => 'Paused',
+'Available' => 'Available',
+'Busy' => 'Busy',
+'Invalid' => 'Invalid',
+'Unavailable' => 'Unavailable',
+'Ringing' => 'Ringing',
+'Ringing (in use)' => 'Ringing (in use)',
+'On hold' => 'On hold',
 );
 ?>

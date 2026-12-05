@@ -84,5 +84,13 @@ $arrLangModule = array(
     "(internal) Failed to reset queue statistics" => "(interno) No se pudieron reiniciar las estadísticas de la cola",
     "(internal) Failed to read queue status" => "(interno) No se pudo leer el estado de la cola",
     "Failed to query dialchannel for source extension" => "No se pudo consultar el canal de marcado de la extensión de origen",
+'Paused' => 'En pausa',
+'Available' => 'Disponible',
+'Busy' => 'Ocupado',
+'Invalid' => 'No válido',
+'Unavailable' => 'Desconectado',
+'Ringing' => 'Timbrando',
+'Ringing (in use)' => 'Timbrando (en uso)',
+'On hold' => 'En espera',
 );
 ?>
