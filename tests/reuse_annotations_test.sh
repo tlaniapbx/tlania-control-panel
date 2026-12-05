@@ -39,48 +39,52 @@ except ImportError:
     print("SKIP: python3 without tomllib"); sys.exit(0)
 
 REPO_LICENSE = "GPL-2.0-or-later"  # vacío: D-B no se aplicó a debian/ en este repositorio
-UPSTREAM_GRANT = False  # el README del origen concede «GPLv2 or Later» (D-A/D-C)
+UPSTREAM_GRANT = True  # el README del origen concede «GPLv2 or Later» (extensión de D-A, 2026-12-04)
 MARKER = "LicenseRef-Tlania-Unresolved"
 TAG = "SPDX-" + "License-Identifier:"
 UPSTREAM = "Is" + "sabel Foundation and contributors"  # el nombre se arma para no escribirlo literalmente
 TLANIA = "Evert Daniel Romero Garrido <tlaniapbx@gmail.com>"
 # archivos que siguen sin licencia decidible y el motivo
 REMAINING = {
-    "README.md": "heredado; el origen no tiene la concesión «GPLv2 or Later» en su README (fuera de D-A/D-C)",
-    "control_panel/help/en.hlp": "heredado; el origen no tiene la concesión «GPLv2 or Later» en su README (fuera de D-A/D-C)",
-    "control_panel/help/es.hlp": "heredado; el origen no tiene la concesión «GPLv2 or Later» en su README (fuera de D-A/D-C)",
-    "control_panel/images/agent-available.png": "heredado; el origen no tiene la concesión «GPLv2 or Later» en su README (fuera de D-A/D-C)",
-    "control_panel/images/agent-busy.png": "heredado; el origen no tiene la concesión «GPLv2 or Later» en su README (fuera de D-A/D-C)",
-    "control_panel/images/agent-disconected.png": "heredado; el origen no tiene la concesión «GPLv2 or Later» en su README (fuera de D-A/D-C)",
-    "control_panel/images/agent-ringing.gif": "heredado; el origen no tiene la concesión «GPLv2 or Later» en su README (fuera de D-A/D-C)",
-    "control_panel/images/chanspy.png": "heredado; el origen no tiene la concesión «GPLv2 or Later» en su README (fuera de D-A/D-C)",
-    "control_panel/images/cliente.png": "heredado; el origen no tiene la concesión «GPLv2 or Later» en su README (fuera de D-A/D-C)",
-    "control_panel/images/conference.png": "heredado; el origen no tiene la concesión «GPLv2 or Later» en su README (fuera de D-A/D-C)",
-    "control_panel/images/hangup.png": "heredado; el origen no tiene la concesión «GPLv2 or Later» en su README (fuera de D-A/D-C)",
-    "control_panel/images/hlp_operator_panel.png": "heredado; el origen no tiene la concesión «GPLv2 or Later» en su README (fuera de D-A/D-C)",
-    "control_panel/images/icon_trunk1.png": "heredado; el origen no tiene la concesión «GPLv2 or Later» en su README (fuera de D-A/D-C)",
-    "control_panel/images/icon_trunk2.png": "heredado; el origen no tiene la concesión «GPLv2 or Later» en su README (fuera de D-A/D-C)",
-    "control_panel/images/icon_trunk3.png": "heredado; el origen no tiene la concesión «GPLv2 or Later» en su README (fuera de D-A/D-C)",
-    "control_panel/images/icon_upPhone.png": "heredado; el origen no tiene la concesión «GPLv2 or Later» en su README (fuera de D-A/D-C)",
-    "control_panel/images/info.png": "heredado; el origen no tiene la concesión «GPLv2 or Later» en su README (fuera de D-A/D-C)",
     "control_panel/images/loading.gif": "tercero: imagen idéntica a la de facebox (github.com/defunkt/facebox, 60a34d7, MIT, Chris Wanstrath)",
-    "control_panel/images/mail.png": "heredado; el origen no tiene la concesión «GPLv2 or Later» en su README (fuera de D-A/D-C)",
-    "control_panel/images/parking.png": "heredado; el origen no tiene la concesión «GPLv2 or Later» en su README (fuera de D-A/D-C)",
-    "control_panel/images/pbx_operator_panel.png": "heredado; el origen no tiene la concesión «GPLv2 or Later» en su README (fuera de D-A/D-C)",
-    "control_panel/images/phhonez0.png": "heredado; el origen no tiene la concesión «GPLv2 or Later» en su README (fuera de D-A/D-C)",
-    "control_panel/images/phoneRinging.gif": "heredado; el origen no tiene la concesión «GPLv2 or Later» en su README (fuera de D-A/D-C)",
-    "control_panel/images/pickup.png": "heredado; el origen no tiene la concesión «GPLv2 or Later» en su README (fuera de D-A/D-C)",
-    "control_panel/images/queue.png": "heredado; el origen no tiene la concesión «GPLv2 or Later» en su README (fuera de D-A/D-C)",
-    "control_panel/images/sendCall.png": "heredado; el origen no tiene la concesión «GPLv2 or Later» en su README (fuera de D-A/D-C)",
-    "control_panel/images/voicemail.png": "heredado; el origen no tiene la concesión «GPLv2 or Later» en su README (fuera de D-A/D-C)",
-    "control_panel/images/whisper.png": "heredado; el origen no tiene la concesión «GPLv2 or Later» en su README (fuera de D-A/D-C)",
-    "control_panel/libs/AGI_AsteriskManager2.class.php": "heredado; el origen no tiene la concesión «GPLv2 or Later» en su README (fuera de D-A/D-C)",
-    "control_panel/themes/default/css/faq.css": "heredado; el origen no tiene la concesión «GPLv2 or Later» en su README (fuera de D-A/D-C)",
-    "control_panel/themes/default/css/style.css": "heredado; el origen no tiene la concesión «GPLv2 or Later» en su README (fuera de D-A/D-C)",
-    "control_panel/themes/default/js/javascript.js": "heredado; el origen no tiene la concesión «GPLv2 or Later» en su README (fuera de D-A/D-C)",
-    "control_panel/themes/default/js/jquery.faq.js": "heredado; el origen no tiene la concesión «GPLv2 or Later» en su README (fuera de D-A/D-C)",
-    "control_panel/themes/default/panel.tpl": "heredado; el origen no tiene la concesión «GPLv2 or Later» en su README (fuera de D-A/D-C)",
 }
+
+# Extensión de D-A (LICENSE-POLICY.md, sección 6): los archivos heredados del panel de origen (README.md:22
+# «GPLv2 or Later», commit 25255fa) son GPL-2.0-or-later del titular del origen; los que Tlania cambió llevan también
+# el titular de Tlania
+DA_SAME = ['control_panel/images/agent-available.png',
+           'control_panel/images/agent-busy.png',
+           'control_panel/images/agent-disconected.png',
+           'control_panel/images/agent-ringing.gif',
+           'control_panel/images/chanspy.png',
+           'control_panel/images/cliente.png',
+           'control_panel/images/conference.png',
+           'control_panel/images/hangup.png',
+           'control_panel/images/hlp_operator_panel.png',
+           'control_panel/images/icon_trunk1.png',
+           'control_panel/images/icon_trunk2.png',
+           'control_panel/images/icon_trunk3.png',
+           'control_panel/images/icon_upPhone.png',
+           'control_panel/images/info.png',
+           'control_panel/images/mail.png',
+           'control_panel/images/parking.png',
+           'control_panel/images/pbx_operator_panel.png',
+           'control_panel/images/phhonez0.png',
+           'control_panel/images/phoneRinging.gif',
+           'control_panel/images/pickup.png',
+           'control_panel/images/queue.png',
+           'control_panel/images/sendCall.png',
+           'control_panel/images/voicemail.png',
+           'control_panel/images/whisper.png',
+           'control_panel/themes/default/css/faq.css',
+           'control_panel/themes/default/css/style.css']
+DA_MODIFIED = ['README.md',
+               'control_panel/help/en.hlp',
+               'control_panel/help/es.hlp',
+               'control_panel/libs/AGI_AsteriskManager2.class.php',
+               'control_panel/themes/default/js/javascript.js',
+               'control_panel/themes/default/js/jquery.faq.js',
+               'control_panel/themes/default/panel.tpl']
 
 files = subprocess.run(["git", "ls-files", "-z"], capture_output=True, check=True).stdout.decode().split("\0")
 files = [f for f in files if f and os.path.isfile(f) and not os.path.islink(f)]
@@ -126,6 +130,11 @@ extra = [f for f in marker if f not in REMAINING]
 gone = [f for f in REMAINING if f not in marker]
 check(f"only the {len(REMAINING)} listed files keep the {MARKER} placeholder ({len(marker)} found)",
       not extra and not gone, [f"unexpected: {f}" for f in extra] + [f"no longer a placeholder: {f}" for f in gone])
+
+bad = [f"{f}: {resolved(f)}" for f in DA_SAME + DA_MODIFIED if resolved(f)[0] != "GPL-2.0-or-later"
+       or UPSTREAM not in resolved(f)[1] or (f in DA_MODIFIED) != any(TLANIA in c for c in resolved(f)[1])]
+check(f"D-A extension: {len(DA_SAME) + len(DA_MODIFIED)} files inherited from the upstream panel are GPL-2.0-or-later",
+      not bad, bad)
 
 art = [f for f in untagged if re.fullmatch(r"docs/images/[^/]+\.webp", f)]
 bad = [f for f in art if resolved(f)[0] != "CC-BY-SA-4.0" or not any(TLANIA in c for c in resolved(f)[1])]
