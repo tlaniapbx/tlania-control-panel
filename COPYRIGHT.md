@@ -43,6 +43,12 @@ la licencia no está determinada y ese marcador no concede ninguna licencia. El 
 pendientes está en `reports/license-audit/unresolved-licenses.csv`, en el repositorio
 [tlania-distro](https://github.com/tlaniapbx/tlania-distro).
 
+Los archivos heredados del repositorio de origen del panel (github.com/ISSABELPBX/panel-issabel5) que
+no llevan aviso propio se registran en `REUSE.toml` como `GPL-2.0-or-later` con el titular del origen,
+según la sección License de su README («GPLv2 or Later», commit 25255fa); los que Tlania modificó llevan
+también el titular de Tlania. Es la extensión de la decisión D-A del propietario (2026-12-04). Solo
+`control_panel/images/loading.gif` (imagen de facebox) sigue con el marcador.
+
 El logotipo y el arte de `docs/images/` no tienen licencia ni autor documentados: el titular
 declarado es Evert Daniel Romero Garrido y la licencia no está determinada.
 
