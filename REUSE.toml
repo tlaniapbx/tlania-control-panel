@@ -69,8 +69,9 @@ SPDX-License-Identifier = "GPL-2.0-only"
 # Official Tlania logo and greca art: no per-asset license evidence (media-inventory MED-01); no license granted by this placeholder
 [[annotations]]
 path = [
-  "docs/images/cenefa-greca-escalonada-01.webp",
-  "docs/images/tlania-logo.webp",
+  "docs/images/greca_escalonada_piramide.png",
+  "docs/images/logo-horizontal-640.png",
+  "docs/images/logo-horizontal-fondo-oscuro-640.png",
 ]
 precedence = "closest"
 SPDX-FileCopyrightText = ["Evert Daniel Romero Garrido (declared holder; creation not documented)"]
