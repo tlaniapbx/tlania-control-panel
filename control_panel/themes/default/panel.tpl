@@ -5,27 +5,26 @@
 <script type="text/x-handlebars" data-template-name="desktop">
     <div class="containerAll">
         <div class="statusbar">
-            <!-- TODO: i18n -->
             {literal}
                 {{#if connected}}
-                    <span style="color: green; font-weight: bold;">Connected</span>
+                    <span style="color: green; font-weight: bold;">{/literal}{$LBL_CONNECTED}{literal}</span>
                     <div class="utilities-container">
 
 
                         <div class="Extensions-Calls-Count">
                           <div class="Registered">
-                            <span>Extensions Online</span><br>
+                            <span>{/literal}{$LBL_EXTENSIONS_ONLINE}{literal}</span><br>
                             <span class="Count-Registered" style="font-size: 35px; color: #06ea06c4; padding: 10px; text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000;"></span>
                           </div>
                           <div class="NotRegistered">
-                            <span>Extensions Offline</span><br>
+                            <span>{/literal}{$LBL_EXTENSIONS_OFFLINE}{literal}</span><br>
                             <span class="Count-NotRegistered" style="font-size: 35px; color: red; padding: 10px; text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000;"></span>
                           </div>
                         </div>
                     </div>
 
                 {{else}}
-                    <span style="color: red; font-weight: bold;">Connecting...</span>
+                    <span style="color: red; font-weight: bold;">{/literal}{$LBL_CONNECTING}{literal}</span>
                 {{/if}}
             {/literal}
         </div>
@@ -411,11 +410,11 @@
 	{literal}
 	<b>{{extension}}:</b> {{view.truncatedDescription}}<br/>
         <div class="line-monitor">
-              <div class="line" style="width:30%">
-              <span>Line1:</span> <br>
-              <span>Line2:</span>
+              <div class="line" style="width:40%; white-space:nowrap">
+              <span>{/literal}{$LBL_LINE}{literal} 1:</span> <br>
+              <span>{/literal}{$LBL_LINE}{literal} 2:</span>
               </div>
-              <div class="RemoteExtension"style="width:70%">
+              <div class="RemoteExtension" style="width:60%">
               {{#each active}}
                   <span class="monitor" title="{{Channel}}">{{formatSince}}: {{remoteExten}}</span><br>
               {{/each}}
@@ -527,7 +526,7 @@
 <script type="text/x-handlebars" data-template-name="queue">
     <div class="Queue-Container">
         {literal}
-        <b>Queue: {{extension}} </b>({{view.truncatedDescription}})
+        <b>{/literal}{$LBL_QUEUE}{literal}: {{extension}} </b>({{view.truncatedDescription}})
         <i title="Reestablece los parámetros a 0" class="fa fa-refresh" style="cursor:pointer; font-size:25px; position:absolute; right:0; padding:2px" onclick="refreshQueueParameters(this.offsetParent.dataset.idattr)"></i>
         <div class="queueParameters">
         </div>
