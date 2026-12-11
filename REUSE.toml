@@ -67,32 +67,10 @@ SPDX-FileCopyrightText = ["2026 Evert Daniel Romero Garrido <tlaniapbx@gmail.com
 SPDX-License-Identifier = "GPL-2.0-only"
 
 # Official Tlania logo and greca art: no per-asset license evidence (media-inventory MED-01); no license granted by this placeholder
-[[annotations]]
-path = [
-  "docs/images/cenefa-greca-escalonada-01.webp",
-  "docs/images/tlania-logo.webp",
-]
-precedence = "closest"
-SPDX-FileCopyrightText = ["Evert Daniel Romero Garrido (declared holder; creation not documented)"]
-SPDX-License-Identifier = "LicenseRef-Tlania-Unresolved"
-
 # Files with no header, notice or sidecar: license not determined (classes L/M); media and inherited UI images per media-inventory MED-12
 [[annotations]]
 path = [
-  ".github/ci/asroot",
-  ".github/ci/deb13.sh",
-  ".github/ci/deps",
-  ".github/ci/siblings",
-  ".github/ci/skip",
-  ".github/ci/standins",
-  ".github/workflows/deb13.yml",
-  ".gitignore",
-  ".gitleaks.toml",
-  "CONTRIBUTING.md",
-  "NOTICE",
   "README.md",
-  "SECURITY.md",
-  "THIRD_PARTY.md",
   "control_panel/help/en.hlp",
   "control_panel/help/es.hlp",
   "control_panel/images/agent-available.png",
@@ -126,14 +104,6 @@ path = [
   "control_panel/themes/default/js/javascript.js",
   "control_panel/themes/default/js/jquery.faq.js",
   "control_panel/themes/default/panel.tpl",
-  "debian/changelog",
-  "debian/control",
-  "debian/copyright",
-  "debian/rules",
-  "debian/source/format",
-  "debian/tlania-control-panel.install",
-  "debian/tlania-control-panel.lintian-overrides",
-  "debian/tlania-control-panel.postrm",
   "menu.xml",
   "module.conf",
   "tests/ami_manager_test.php",
@@ -168,7 +138,6 @@ path = [
   "tests/lang_es_coverage_test.php",
   "tests/live_session_guard_test.sh",
   "tests/no_external_endpoints_test.sh",
-  "tests/no_issabel/keep.txt",
   "tests/no_issabel/no_issabel_check.py",
   "tests/no_issabel_test.sh",
   "tests/packaging_test.sh",
@@ -187,4 +156,102 @@ path = [
 ]
 precedence = "closest"
 SPDX-FileCopyrightText = "2026 Evert Daniel Romero Garrido <tlaniapbx@gmail.com>"
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
+# --- UL-058, decisión del propietario D-B (2026-12-04): historial solo de Tlania; no existe repositorio de origen
+# con el que compararlo: son archivos creados por Tlania (empaquetado, CI y documentación). Licencia del
+# repositorio y titular de Tlania. Registro: tlania-distro docs/legal/LICENSE-POLICY.md, sección 6.
+[[annotations]]
+path = [
+  ".github/ci/asroot",
+  ".github/ci/deb13.sh",
+  ".github/ci/deps",
+  ".github/ci/siblings",
+  ".github/ci/skip",
+  ".github/ci/standins",
+  ".github/workflows/deb13.yml",
+  ".gitignore",
+  ".gitleaks.toml",
+  "CONTRIBUTING.md",
+  "NOTICE",
+  "SECURITY.md",
+  "THIRD_PARTY.md",
+  "debian/changelog",
+  "debian/control",
+  "debian/copyright",
+  "debian/rules",
+  "debian/source/format",
+  "debian/tlania-control-panel.install",
+  "debian/tlania-control-panel.lintian-overrides",
+  "debian/tlania-control-panel.postrm",
+  "tests/no_issabel/keep.txt",
+]
+precedence = "closest"
+SPDX-FileCopyrightText = "2026 Evert Daniel Romero Garrido <tlaniapbx@gmail.com>"
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
+# --- UL-058, decisión del propietario D-D (2026-12-04): logotipo y arte de grecas de Tlania (MED-01). Registro:
+# tlania-distro docs/legal/LICENSE-POLICY.md, sección 6.
+[[annotations]]
+path = [
+  "docs/images/greca_escalonada_piramide.png",
+  "docs/images/logo-horizontal-640.png",
+  "docs/images/logo-horizontal-fondo-oscuro-640.png",
+]
+precedence = "closest"
+SPDX-FileCopyrightText = "2026 Evert Daniel Romero Garrido <tlaniapbx@gmail.com>"
+SPDX-License-Identifier = "CC-BY-SA-4.0"
+
+# --- UL-058, extensión de la decisión del propietario D-A (2026-12-04), «Sí, GPL-2.0-or-later (Recomendado)»:
+# archivos heredados de github.com/ISSABELPBX/panel-issabel5 (main, 25255fa) sin aviso propio. Concesión del origen:
+# README.md:22, «GPLv2 or Later» («either version 2 of the License, or (at your option) any later version»).
+# Idénticos a un archivo del origen: solo el titular del origen. Registro: tlania-distro docs/legal/LICENSE-POLICY.md,
+# sección 6. loading.gif (facebox) queda fuera.
+[[annotations]]
+path = [
+  "control_panel/images/agent-available.png",
+  "control_panel/images/agent-busy.png",
+  "control_panel/images/agent-disconected.png",
+  "control_panel/images/agent-ringing.gif",
+  "control_panel/images/chanspy.png",
+  "control_panel/images/cliente.png",
+  "control_panel/images/conference.png",
+  "control_panel/images/hangup.png",
+  "control_panel/images/hlp_operator_panel.png",
+  "control_panel/images/icon_trunk1.png",
+  "control_panel/images/icon_trunk2.png",
+  "control_panel/images/icon_trunk3.png",
+  "control_panel/images/icon_upPhone.png",
+  "control_panel/images/info.png",
+  "control_panel/images/mail.png",
+  "control_panel/images/parking.png",
+  "control_panel/images/pbx_operator_panel.png",
+  "control_panel/images/phhonez0.png",
+  "control_panel/images/phoneRinging.gif",
+  "control_panel/images/pickup.png",
+  "control_panel/images/queue.png",
+  "control_panel/images/sendCall.png",
+  "control_panel/images/voicemail.png",
+  "control_panel/images/whisper.png",
+  "control_panel/themes/default/css/faq.css",
+  "control_panel/themes/default/css/style.css",
+]
+precedence = "closest"
+SPDX-FileCopyrightText = "Issabel Foundation and contributors"
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
+# --- UL-058, extensión de D-A (2026-12-04): heredados de ISSABELPBX/panel-issabel5 (main, 25255fa; README.md:22
+# «GPLv2 or Later») con cambios de Tlania (titular adicional con los años de sus commits).
+[[annotations]]
+path = [
+  "README.md",
+  "control_panel/help/en.hlp",
+  "control_panel/help/es.hlp",
+  "control_panel/libs/AGI_AsteriskManager2.class.php",
+  "control_panel/themes/default/js/javascript.js",
+  "control_panel/themes/default/js/jquery.faq.js",
+  "control_panel/themes/default/panel.tpl",
+]
+precedence = "closest"
+SPDX-FileCopyrightText = ["Issabel Foundation and contributors", "2026 Evert Daniel Romero Garrido <tlaniapbx@gmail.com>"]
 SPDX-License-Identifier = "GPL-2.0-or-later"
