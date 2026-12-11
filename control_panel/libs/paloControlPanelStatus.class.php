@@ -516,6 +516,14 @@ class paloControlPanelStatus extends paloInterfaceSSE
             : NULL;
     }
 
+    /* Para reducir las modificaciones al navegador, sólo se toman las
+     * extensiones numéricas (dígitos, # y *); las del plan de marcado como
+     * "s" se descartan y el cliente muestra entonces ConnectedLineNum */
+    private function _numericExten($exten)
+    {
+        return (!is_null($exten) && preg_match('/^[[:digit:]#*]+$/D', $exten)) ? $exten : NULL;
+    }
+
     private function & _identifyTrunk($channel)
     {
         $trunk = $this->_chan2trunk($channel);
@@ -790,7 +798,7 @@ class paloControlPanelStatus extends paloInterfaceSSE
                 'ChannelStateDesc'  =>  $this->_filterUnknown($params, 'ChannelStateDesc'),
 
                 'Context'           =>  $this->_filterUnknown($params, 'Context'),
-                'Extension'         =>  $this->_filterUnknown($params, 'Exten'),
+                'Extension'         =>  $this->_numericExten($this->_filterUnknown($params, 'Exten')),
                 'Priority'          =>  $this->_filterUnknown($params, 'Priority'),
 
                 'Application'       =>  NULL,
@@ -853,9 +861,8 @@ class paloControlPanelStatus extends paloInterfaceSSE
         $exten = isset($params['Exten']) ? $params['Exten']
             : (isset($params['Extension']) ? $params['Extension'] : NULL);
 
-        /* Para reducir las modificaciones al navegador, sólo se revisarán los
-         * cambios que contienen una extensión numérica */
-        if (is_null($exten) || !preg_match('/^[[:digit:]#*]+$/D', $exten)) return;
+        $exten = $this->_numericExten($exten);
+        if (is_null($exten)) return;
 
         /* Con un canal en estado Down se reciben Newexten con Exten de la
          * llamada saliente; se ignoran para no estropear el callerid */

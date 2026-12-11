@@ -128,6 +128,14 @@ if (is_array($st)) {
     check(!is_null($a100), 'active channel of 100 from CoreShowChannel');
     check_equal('PJSIP/trunk1-00000002', at($a100, array('BridgedChannel')), 'startup BridgeId pairs 100 with the trunk');
     check(abs((time() - 65) - (at($a100, array('Since')))) <= 2, 'Since from Duration HH:MM:SS');
+    // Exten de plan de marcado ("s") no se toma como destino: el cliente usa ConnectedLineNum
+    check_equal(NULL, at($a100, array('Extension')), 'startup ignores the non-numeric dialplan Exten "s"');
+    check_equal('5551234', at($st, array('iptrunks', 'PJSIP/trunk1', 'active', 'PJSIP/trunk1-00000002', 'Extension')),
+        'startup keeps a numeric Exten');
+    check_equal('*97', at($p, array('PJSIP/101', 'active', 'PJSIP/101-00000004', 'Extension')),
+        'startup keeps a feature code Exten with *');
+    check_equal(NULL, at($p, array('PJSIP/102', 'active', 'PJSIP/102-00000003', 'Extension')),
+        'startup ignores the non-numeric Exten STARTMEETME');
     check_equal('PJSIP/100-00000001',
         at($st, array('iptrunks', 'PJSIP/trunk1', 'active', 'PJSIP/trunk1-00000002', 'BridgedChannel')),
         'trunk side bridged to 100');
