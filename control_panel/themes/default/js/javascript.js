@@ -966,9 +966,6 @@ $(document).ready(function() {
 				switch (obj.changetype) {
 				case 'create':
 					refreshQueues();
-					if(obj.objtype === 'phones'){
-						contarPhones(obj);
-					}
 					this.insertPBXObject(obj);
 					break;
 				case 'update':
@@ -989,6 +986,9 @@ $(document).ready(function() {
 			for (var i = 0; i < controlkeys.length; i++) {
 				this.get(controlkeys[i]).set('finishedloading', true);
 			}
+			
+			// Actualizar los contadores en línea / fuera de línea en cuanto se dibujen los cambios
+			Ember.run.scheduleOnce('afterRender', null, contarElementos);
 			
 			return true;
 		},
@@ -1659,30 +1659,14 @@ function refreshQueueParameters(queue) {
 //////////////////////////////////////////// COUNT EXTENSIONS CONTROL ////////////////////////////////////////////////////////////////////////////
 
 
-var extensionCounts = {
-  totalExtensions: 0
-};
-
-function contarPhones(obj) {
-  extensionCounts.totalExtensions++;
-}
-
+/* Cuenta las extensiones dibujadas en el panel (lista principal y áreas): en línea son las que
+ * tienen la clase pbxactive (registradas) y fuera de línea el resto. Se llama al terminar de
+ * dibujar cada respuesta de estado, así que también descuenta las extensiones borradas. */
 function contarElementos() {
-  const extensionLists = document.querySelectorAll('#Extensions-List');
-  let conteoConActiveTotal = 0;
-  
-  extensionLists.forEach((extensionList) => {
-    if (extensionList) {
-      const elementos = extensionList.querySelectorAll('.pbxactive');
-      const conteoConActive = elementos.length;
-      conteoConActiveTotal += conteoConActive;
-    }
-  });
+  const total = document.querySelectorAll('.ExtensionStyle').length;
+  const enLinea = document.querySelectorAll('.ExtensionStyle.pbxactive').length;
 
-  const conteoSinActiveTotal = extensionCounts.totalExtensions - conteoConActiveTotal;
-
-  // Llama a showPhonesCount con los conteos totales
-  showPhonesCount(conteoConActiveTotal, conteoSinActiveTotal);
+  showPhonesCount(enLinea, total - enLinea);
 }
 
 function showPhonesCount(conteoConActive, conteoSinActive) {
@@ -1700,6 +1684,3 @@ function showPhonesCount(conteoConActive, conteoSinActive) {
 	    //console.log(conteoSinActive);
 	  }
 }
-setInterval(() => {
-	contarElementos();
-}, 5000);
