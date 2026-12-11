@@ -239,10 +239,31 @@ Application: ConfBridge
 ApplicationData: 700,,,
 Duration: 00:00:20
 
+Event: CoreShowChannel
+ActionID: {ACTIONID}
+Channel: PJSIP/101-00000004
+ChannelState: 6
+ChannelStateDesc: Up
+CallerIDNum: 101
+CallerIDName: Bob
+ConnectedLineNum: <unknown>
+ConnectedLineName: <unknown>
+Language: en
+AccountCode: 
+Context: app-vmmain
+Exten: *97
+Priority: 3
+Uniqueid: 1795000160.4
+Linkedid: 1795000160.4
+BridgeId: 
+Application: VoiceMailMain
+ApplicationData: 101@default
+Duration: 00:00:10
+
 Event: CoreShowChannelsComplete
 ActionID: {ACTIONID}
 EventList: Complete
-ListItems: 3
+ListItems: 4
 
 #> QueueStatus
 Response: Success
