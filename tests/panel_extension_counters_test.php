@@ -24,7 +24,7 @@
  * Los botones «Extensiones en línea» y «Extensiones fuera de línea» del Panel del Operador salían
  * sin número: los contadores solo se llenaban con un setInterval de 5 s, así que durante los
  * primeros segundos (y hasta 5 s después de cada cambio) se veían vacíos o atrasados, y el total
- * se acumulaba con cada «create» sin restar las extensiones borradas (validación beta.1, MX-1).
+ * se acumulaba con cada «create» sin restar las extensiones borradas.
  * Reglas:
  *   - Al procesar una respuesta de estado y dibujarse el panel, los contadores ya tienen número,
  *     sin esperar a ningún temporizador.

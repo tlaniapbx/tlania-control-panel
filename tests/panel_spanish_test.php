@@ -23,7 +23,7 @@
 /*
  * El Panel del Operador mostraba en inglés «Connected», «Connecting...», «Extensions Online»,
  * «Extensions Offline», «Line1:», «Line2:», «Queue:», «Agents:», «Answered» y «Abandoned», y las
- * áreas 4 a 9 como «Area 4» sin acento (falla PBX-001 de la guía de capacitación).
+ * áreas 4 a 9 como «Area 4» sin acento.
  *
  * Uso: php tests/panel_spanish_test.php   (exit 1 si alguna verificación falla)
  */
